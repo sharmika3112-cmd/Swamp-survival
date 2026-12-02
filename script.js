@@ -37,6 +37,87 @@
       bounds: Object.freeze({ x: 626, y: 451, width: 48, height: 24 })
     })
   ]);
+  const SCENE_SOLIDS = Object.freeze([
+    Object.freeze({
+      id: "fallen-log-west",
+      bounds: Object.freeze({ x: 76, y: 452, width: 160, height: 80 })
+    }),
+    Object.freeze({
+      id: "fallen-log-east",
+      bounds: Object.freeze({ x: 808, y: 418, width: 132, height: 52 })
+    }),
+    Object.freeze({
+      id: "thick-bush-west",
+      bounds: Object.freeze({ x: 10, y: 438, width: 100, height: 58 })
+    }),
+    Object.freeze({
+      id: "thick-bush-east",
+      bounds: Object.freeze({ x: 888, y: 445, width: 104, height: 62 })
+    }),
+    Object.freeze({
+      id: "tree-stump-west",
+      x: 230,
+      y: 465,
+      bounds: Object.freeze({ x: 217, y: 441, width: 27, height: 34 })
+    }),
+    Object.freeze({
+      id: "wooden-barrier",
+      x: 567,
+      y: 466,
+      bounds: Object.freeze({ x: 535, y: 437, width: 64, height: 39 })
+    })
+  ]);
+  const TREE_STUMP = SCENE_SOLIDS[4];
+  const WOODEN_BARRIER = SCENE_SOLIDS[5];
+  const TERRAIN_HAZARDS = Object.freeze([
+    Object.freeze({
+      id: "thorny-bush",
+      type: "normalHazard",
+      damage: 10,
+      warning: "DANGER! THORNY BUSH",
+      visual: "thorns",
+      bounds: Object.freeze({ x: 250, y: 428, width: 27, height: 41 })
+    }),
+    Object.freeze({
+      id: "poisonous-water",
+      type: "normalHazard",
+      damage: 10,
+      warning: "WARNING! POISONOUS WATER",
+      visual: "poison-water",
+      bounds: Object.freeze({ x: 390, y: 450, width: 36, height: 19 })
+    }),
+    Object.freeze({
+      id: "unstable-ground",
+      type: "normalHazard",
+      damage: 12,
+      warning: "DANGER! UNSTABLE GROUND",
+      visual: "unstable-ground",
+      bounds: Object.freeze({ x: 438, y: 454, width: 30, height: 15 })
+    }),
+    Object.freeze({
+      id: "deep-mud",
+      type: "normalHazard",
+      damage: 14,
+      warning: "DANGER! DEEP MUD",
+      visual: "deep-mud",
+      bounds: Object.freeze({ x: 686, y: 450, width: 30, height: 19 })
+    }),
+    Object.freeze({
+      id: "toxic-plant",
+      type: "strongHazard",
+      damage: 20,
+      warning: "WARNING! TOXIC PLANT",
+      visual: "toxic-plant",
+      bounds: Object.freeze({ x: 730, y: 410, width: 42, height: 59 })
+    })
+  ]);
+  const [
+    THORNY_BUSH_HAZARD,
+    POISONOUS_WATER_HAZARD,
+    UNSTABLE_GROUND_HAZARD,
+    DEEP_MUD_HAZARD,
+    TOXIC_PLANT_HAZARD
+  ] = TERRAIN_HAZARDS;
 
   class StaminaManager {
     constructor() {
@@ -139,6 +220,22 @@
           bounds: boulder.bounds
         });
       });
+      SCENE_SOLIDS.forEach((obstacle) => {
+        this.addObject({
+          id: obstacle.id,
+          type: "solid",
+          bounds: obstacle.bounds
+        });
+      });
+      TERRAIN_HAZARDS.forEach((hazard) => {
+        this.addObject({
+          id: hazard.id,
+          type: hazard.type,
+          damage: hazard.damage,
+          warning: hazard.warning,
+          bounds: hazard.bounds
+        });
+      });
     }
 
     addObject(object) {
@@ -173,7 +270,8 @@
           height: bounds.height
         },
         damage: isHazard ? (object.damage === undefined ? defaultDamage : object.damage) : 0,
-        onContact: object.onContact
+        onContact: object.onContact,
+        warning: object.warning || ""
       };
 
       if (isHazard && (!Number.isFinite(entry.damage) || entry.damage <= 0)) {
@@ -1136,6 +1234,16 @@
       this.bubbles = [];
       this.bubbleTimer = 1.6;
       this.bubbleIndex = 0;
+      this.poisonBubbles = [
+        { x: 394, phase: 0.1 },
+        { x: 408, phase: 0.52 },
+        { x: 421, phase: 0.83 }
+      ];
+      this.hazardParticles = Array.from({ length: 10 }, (_, index) => ({
+        phase: index * 0.71,
+        size: 1 + (index % 3) * 0.45,
+        drift: 5 + (index % 4) * 2
+      }));
       this.layers = [
         this.createLayer((layer) => {
           this.drawSky(layer);
@@ -1179,6 +1287,7 @@
       ctx.drawImage(this.layers[1], 0, 0);
       ctx.drawImage(this.layers[2], 0, 0);
       this.drawWaterAnimations(ctx, time);
+      this.drawTerrainHazards(ctx, time);
       this.drawVines(ctx, time);
       this.drawPlayer(ctx, time);
       ctx.drawImage(this.layers[3], 0, 0);
@@ -1187,6 +1296,7 @@
       this.drawFog(ctx, time);
       this.drawDust(ctx, time);
       this.drawFireflies(ctx, time);
+      this.drawHazardMarkers(ctx, time);
       game.collisions.drawDebug(ctx, this.player);
 
       if (game.state !== GAME_STATE.MENU) {
@@ -1603,11 +1713,79 @@
       this.drawBush(ctx, 973, 586, 1.75, 0);
       this.drawFallenLog(ctx, 88, 518, 218, 470, 1.05);
       this.drawFallenLog(ctx, 822, 431, 930, 455, 0.72);
+      this.drawTreeStump(ctx, TREE_STUMP.x, TREE_STUMP.y);
+      this.drawWoodenBarrier(ctx, WOODEN_BARRIER.x, WOODEN_BARRIER.y);
       [
         { x: 287, y: 590, size: 0.8 },
         { x: 733, y: 585, size: 0.92 },
         { x: 905, y: 499, size: 0.67 }
       ].forEach((rock) => this.drawStone(ctx, rock.x, rock.y, rock.size));
+    }
+
+    drawTreeStump(ctx, x, y) {
+      ctx.save();
+      ctx.fillStyle = "rgba(12, 21, 14, 0.38)";
+      ctx.beginPath();
+      ctx.ellipse(x, y + 3, 18, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#342f22";
+      ctx.beginPath();
+      ctx.moveTo(x - 13, y);
+      ctx.lineTo(x - 10, y - 25);
+      ctx.quadraticCurveTo(x, y - 31, x + 11, y - 24);
+      ctx.lineTo(x + 13, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#766044";
+      ctx.beginPath();
+      ctx.ellipse(x, y - 25, 11, 4, -0.04, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#b08c59";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 25, 6, 2, -0.04, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(154, 127, 79, 0.58)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 7);
+      ctx.lineTo(x - 12, y + 2);
+      ctx.moveTo(x + 6, y - 6);
+      ctx.lineTo(x + 12, y + 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawWoodenBarrier(ctx, x, y) {
+      ctx.save();
+      ctx.strokeStyle = "#292d22";
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x - 21, y + 5);
+      ctx.lineTo(x - 18, y - 25);
+      ctx.moveTo(x + 20, y + 5);
+      ctx.lineTo(x + 18, y - 25);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#604d33";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(x - 28, y - 20);
+      ctx.lineTo(x + 27, y - 16);
+      ctx.moveTo(x - 27, y - 5);
+      ctx.lineTo(x + 28, y - 2);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(190, 155, 94, 0.52)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x - 24, y - 22);
+      ctx.lineTo(x + 23, y - 18);
+      ctx.moveTo(x - 23, y - 7);
+      ctx.lineTo(x + 23, y - 4);
+      ctx.stroke();
+      ctx.restore();
     }
 
     drawFallenLog(ctx, startX, startY, endX, endY, scale) {
@@ -1721,6 +1899,248 @@
         ctx.stroke();
         ctx.fillStyle = `rgba(231, 236, 199, ${alpha * 0.7})`;
         ctx.fillRect(x - 0.6, y - 1.1, 1, 1);
+      });
+      ctx.restore();
+    }
+
+    drawTerrainHazards(ctx, time) {
+      const poison = POISONOUS_WATER_HAZARD.bounds;
+      const mud = DEEP_MUD_HAZARD.bounds;
+      const unstable = UNSTABLE_GROUND_HAZARD.bounds;
+      const thorn = THORNY_BUSH_HAZARD.bounds;
+      const toxicPlant = TOXIC_PLANT_HAZARD.bounds;
+
+      ctx.save();
+
+      const poisonGlow = ctx.createRadialGradient(
+        poison.x + poison.width / 2,
+        poison.y + 8,
+        2,
+        poison.x + poison.width / 2,
+        poison.y + 8,
+        44
+      );
+      poisonGlow.addColorStop(0, "rgba(110, 178, 87, 0.3)");
+      poisonGlow.addColorStop(0.7, "rgba(71, 133, 74, 0.17)");
+      poisonGlow.addColorStop(1, "rgba(71, 133, 74, 0)");
+      ctx.fillStyle = poisonGlow;
+      ctx.fillRect(poison.x - 25, poison.y - 28, poison.width + 50, poison.height + 38);
+      ctx.fillStyle = "rgba(33, 75, 58, 0.88)";
+      ctx.beginPath();
+      ctx.ellipse(
+        poison.x + poison.width / 2,
+        poison.y + poison.height / 2,
+        poison.width * 0.68,
+        poison.height * 0.62,
+        -0.08,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.strokeStyle = "rgba(157, 208, 105, 0.52)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(
+        poison.x + poison.width / 2,
+        poison.y + poison.height / 2,
+        poison.width * 0.5,
+        poison.height * 0.34 + Math.sin(time * 2.2) * 1.2,
+        -0.08,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+      this.poisonBubbles.forEach((bubble) => {
+        const progress = (time * 0.34 + bubble.phase) % 1;
+        const x = bubble.x + Math.sin(time * 1.8 + bubble.phase) * 2;
+        const y = poison.y + poison.height - progress * (poison.height + 8);
+        ctx.strokeStyle = `rgba(174, 221, 130, ${(1 - progress) * 0.78})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(x, y, 1.5 + progress * 1.5, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      const mudPulse = Math.sin(time * 1.4) * 1.2;
+      ctx.fillStyle = "rgba(37, 35, 25, 0.82)";
+      ctx.beginPath();
+      ctx.ellipse(
+        mud.x + mud.width / 2,
+        mud.y + mud.height / 2,
+        mud.width * 0.8,
+        mud.height * 0.64 + mudPulse,
+        0.06,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      const mudRipple = (time * 0.22) % 1;
+      ctx.strokeStyle = `rgba(177, 154, 91, ${(1 - mudRipple) * 0.48})`;
+      ctx.beginPath();
+      ctx.ellipse(
+        mud.x + mud.width / 2,
+        mud.y + mud.height / 2,
+        5 + mudRipple * 17,
+        2 + mudRipple * 4,
+        0.06,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+
+      this.drawThornyBush(
+        ctx,
+        thorn.x + thorn.width / 2,
+        thorn.y + thorn.height
+      );
+      this.drawToxicPlant(
+        ctx,
+        toxicPlant.x + toxicPlant.width / 2,
+        toxicPlant.y + toxicPlant.height
+      );
+
+      ctx.fillStyle = "rgba(37, 42, 30, 0.78)";
+      ctx.beginPath();
+      ctx.ellipse(
+        unstable.x + unstable.width / 2,
+        unstable.y + unstable.height / 2,
+        unstable.width * 0.72,
+        unstable.height * 0.62,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.strokeStyle = `rgba(202, 166, 87, ${0.38 + (Math.sin(time * 3.2) + 1) * 0.12})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(unstable.x + 5, unstable.y + 6);
+      ctx.lineTo(unstable.x + 13, unstable.y + 10);
+      ctx.lineTo(unstable.x + 10, unstable.y + 14);
+      ctx.moveTo(unstable.x + 18, unstable.y + 3);
+      ctx.lineTo(unstable.x + 22, unstable.y + 8);
+      ctx.lineTo(unstable.x + 27, unstable.y + 6);
+      ctx.stroke();
+
+      const toxinGlow = ctx.createRadialGradient(
+        toxicPlant.x + toxicPlant.width / 2,
+        toxicPlant.y + 20,
+        2,
+        toxicPlant.x + toxicPlant.width / 2,
+        toxicPlant.y + 20,
+        58
+      );
+      toxinGlow.addColorStop(0, "rgba(150, 89, 175, 0.17)");
+      toxinGlow.addColorStop(0.65, "rgba(102, 74, 133, 0.09)");
+      toxinGlow.addColorStop(1, "rgba(102, 74, 133, 0)");
+      ctx.fillStyle = toxinGlow;
+      ctx.fillRect(toxicPlant.x - 22, toxicPlant.y - 22, toxicPlant.width + 44, toxicPlant.height + 25);
+
+      this.hazardParticles.forEach((particle, index) => {
+        const isToxic = index % 2 === 0;
+        const source = isToxic ? toxicPlant : thorn;
+        const phase = time * (isToxic ? 0.72 : 0.9) + particle.phase;
+        const centerX = source.x + source.width / 2;
+        const baseY = source.y + source.height * 0.55;
+        const x = centerX + Math.sin(phase) * particle.drift;
+        const y = baseY - ((phase + particle.phase) % 1) * 20;
+        ctx.fillStyle = isToxic
+          ? `rgba(189, 145, 211, ${0.22 + (Math.sin(phase) + 1) * 0.14})`
+          : `rgba(177, 207, 114, ${0.2 + (Math.sin(phase) + 1) * 0.14})`;
+        ctx.beginPath();
+        ctx.arc(x, y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    drawThornyBush(ctx, x, y) {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 24, 16, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2, 19, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#30452b";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x - 15, y - 2);
+      ctx.lineTo(x - 7, y - 22);
+      ctx.lineTo(x + 2, y - 5);
+      ctx.lineTo(x + 11, y - 27);
+      ctx.lineTo(x + 17, y - 3);
+      ctx.stroke();
+      ctx.strokeStyle = "#82904d";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - 12, y - 11);
+      ctx.lineTo(x - 20, y - 17);
+      ctx.moveTo(x - 5, y - 16);
+      ctx.lineTo(x + 1, y - 22);
+      ctx.moveTo(x + 6, y - 16);
+      ctx.lineTo(x + 14, y - 20);
+      ctx.moveTo(x + 13, y - 12);
+      ctx.lineTo(x + 20, y - 17);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawToxicPlant(ctx, x, y) {
+      ctx.save();
+      ctx.strokeStyle = "#5e4d3d";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 1, y - 24, x - 1, y - 47);
+      ctx.stroke();
+
+      const leaves = [
+        { x: -14, y: -30, rotation: -0.65, color: "#566b3c" },
+        { x: 13, y: -38, rotation: 0.68, color: "#694c74" },
+        { x: -11, y: -47, rotation: -0.6, color: "#765584" },
+        { x: 10, y: -52, rotation: 0.55, color: "#5c7544" }
+      ];
+      leaves.forEach((leaf) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(leaf.rotation);
+        ctx.fillStyle = leaf.color;
+        ctx.beginPath();
+        ctx.ellipse(leaf.x, leaf.y, 13, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(207, 181, 135, 0.55)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(leaf.x - 7, leaf.y);
+        ctx.lineTo(leaf.x + 7, leaf.y);
+        ctx.stroke();
+        ctx.restore();
+      });
+      ctx.fillStyle = "#b7a16b";
+      ctx.beginPath();
+      ctx.arc(x - 1, y - 47, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawHazardMarkers(ctx, time) {
+      ctx.save();
+      ctx.font = "bold 9px Consolas, monospace";
+      ctx.textAlign = "center";
+      TERRAIN_HAZARDS.forEach((hazard, index) => {
+        const bounds = hazard.bounds;
+        const x = bounds.x + bounds.width / 2;
+        const y = bounds.y - 10;
+        const pulse = 0.7 + (Math.sin(time * 3.5 + index) + 1) * 0.13;
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = "rgba(31, 26, 19, 0.82)";
+        ctx.strokeStyle = hazard.type === "strongHazard" ? "#bd8298" : "#c5b36c";
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#e7d99b";
+        ctx.fillText("!", x, y + 3);
       });
       ctx.restore();
     }
@@ -1894,6 +2314,7 @@
       ctx.fillText(`LEVEL  ${String(game.levels.number).padStart(2, "0")} / 05`, 31, 101);
       this.drawHealthWarning(ctx, player, time);
       this.drawStaminaWarning(ctx, stamina, time, player.health <= 30 ? 116 : 82);
+      this.drawTerrainWarning(ctx, game.hazardWarningMessage, game.hazardWarningTimer, time);
       ctx.restore();
     }
 
@@ -2000,6 +2421,25 @@
       ctx.restore();
     }
 
+    drawTerrainWarning(ctx, message, remaining, time) {
+      if (!message || remaining <= 0) {
+        return;
+      }
+
+      const pulse = 0.86 + (Math.sin(time * 5.2) + 1) * 0.07;
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = "rgba(36, 36, 24, 0.9)";
+      ctx.strokeStyle = "rgba(195, 175, 101, 0.78)";
+      ctx.fillRect(350, 151, 300, 30);
+      ctx.strokeRect(350.5, 151.5, 299, 29);
+      ctx.font = "10px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e7d99b";
+      ctx.fillText(message, 500, 170);
+      ctx.restore();
+    }
+
     formatTime(seconds) {
       const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
       const remainingSeconds = Math.floor(seconds % 60).toString().padStart(2, "0");
@@ -2036,6 +2476,8 @@
       this.menuHistory = [];
       this.score = 0;
       this.elapsed = 0;
+      this.hazardWarningMessage = "";
+      this.hazardWarningTimer = 0;
       this.lastFrameTime = 0;
 
       this.input = new InputController((action, key) => this.handleInput(action, key));
@@ -2061,6 +2503,10 @@
 
       if (this.state === GAME_STATE.PLAYING) {
         this.elapsed += deltaTime;
+        this.hazardWarningTimer = Math.max(0, this.hazardWarningTimer - deltaTime);
+        if (this.hazardWarningTimer === 0) {
+          this.hazardWarningMessage = "";
+        }
         this.renderer.player.update(deltaTime, this.input.keysDown, true, this.collisions);
         this.collisions.updatePlayer(
           this.renderer.player,
@@ -2252,6 +2698,8 @@
 
       this.score = 0;
       this.elapsed = 0;
+      this.hazardWarningMessage = "";
+      this.hazardWarningTimer = 0;
       this.renderer.player.reset();
       this.collisions.resetContacts();
       this.menuHistory = [];
@@ -2263,6 +2711,8 @@
       if (this.levels.advance()) {
         this.renderer.player.resetHealth();
         this.renderer.player.stamina.resetStamina();
+        this.hazardWarningMessage = "";
+        this.hazardWarningTimer = 0;
         this.collisions.resetContacts();
         this.setState(GAME_STATE.PLAYING);
       } else {
@@ -2299,7 +2749,12 @@
       if (object.type === "normalHazard"
         || object.type === "strongHazard"
         || object.type === "enemy") {
-        return this.takePlayerDamage(object.damage);
+        const damageApplied = this.takePlayerDamage(object.damage);
+        if (damageApplied && object.warning) {
+          this.hazardWarningMessage = object.warning;
+          this.hazardWarningTimer = 2.4;
+        }
+        return damageApplied;
       }
       if (object.type === "collectible" && object.onContact) {
         return object.onContact(object, player, this) !== false;

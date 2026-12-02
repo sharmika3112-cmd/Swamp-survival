@@ -22,6 +22,8 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Brief damage blinking/red flash, smooth health HUD, low-health warning, and a game-over screen with final score and current-level restart.
 - Player-body AABB hitbox, solid trail boulders, canvas-edge blocking, and a reusable collision manager for solid obstacles, hazards, enemies, and collectibles.
 - Per-contact hazard triggering that respects the player's damage cooldown, plus optional F3 collision-box overlays.
+- Added collidable fallen logs, thick bushes, a tree stump, and a jumpable wooden barrier alongside the trail boulders.
+- Added poisonous water, deep mud, thorny brush, toxic plants, and unstable ground with distinct damage values, animated effects, pulsing warning markers, and on-entry HUD alerts.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
 - Keyboard controls reference and Escape navigation between menu panels.
@@ -69,6 +71,10 @@ setTimeout(() => game.collisions.removeObject("test-hazard"), 500);
 ```
 
 Collision types are `solid`, `normalHazard`, `strongHazard`, `enemy`, and `collectible`. Hazard and enemy objects default to 10 damage, except `strongHazard` which defaults to 20. Solid objects block walking, running, and jumping movement; the two trail boulders are included as sample obstacles.
+
+To try the built-in terrain hazards, start the level and move into the marked poison pool, unstable patch, mud, thorns, or toxic plant. Each hazard applies damage once per entry, respects the shared damage cooldown, and can be exited by walking or jumping away. Press **F3** to inspect all solid and hazard rectangles; the center of the trail remains open, while obstacles can be jumped over.
+
+Built-in hazard damage is 10 for thorns and poisonous water, 12 for unstable ground, 14 for deep mud, and 20 for the toxic plant. Entering a hazard also shows its warning briefly near the top of the Canvas.
 
 ## Project structure
 
