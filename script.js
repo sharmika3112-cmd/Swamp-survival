@@ -1588,6 +1588,7 @@
       }
 
       puzzle.completed = true;
+      game.awardPuzzle(puzzle.id);
       const gate = this.gateById.get(puzzle.gateId);
       (puzzle.clearsHazards || []).forEach((id) => {
         this.collisionManager.removeObject(id);
@@ -2313,6 +2314,13 @@
     { name: "Poisonous Swamp", available: false, spawnX: 55, spawnY: 353 },
     { name: "The Forgotten Forest", available: false, spawnX: 55, spawnY: 353 },
     { name: "Ultimate Survival", available: false, spawnX: 55, spawnY: 353 }
+  ]);
+  const LEVEL_OBJECTIVES = Object.freeze([
+    "REACH THE EXIT",
+    "MISSION: SURVIVE THE CROCODILE TERRITORY!",
+    "MISSION: ESCAPE THE POISONOUS SWAMP!",
+    "MISSION: SURVIVE THE FORGOTTEN FOREST!",
+    "FINAL MISSION: ESCAPE THE SWAMP!"
   ]);
   const LEVEL_PUZZLE_CONFIGS = Object.freeze([
     Object.freeze({
@@ -3395,7 +3403,7 @@
         && playerIsNear
         && horizontalDistance <= this.detectionRadius) {
         this.state = CROCODILE_STATE.CHASE;
-        game.showWarning("CROCODILE ALERT! IT'S CHASING YOU", 2.4, 2);
+        game.notifyEnemyChasing(this);
       } else if (this.state === CROCODILE_STATE.CHASE
         && (!playerIsNear || horizontalDistance > this.loseRadius)) {
         this.state = CROCODILE_STATE.PATROL;
@@ -3874,7 +3882,7 @@
         && horizontalDistance <= this.detectionRadius) {
         this.guardianState = "CHASE";
         this.state = CROCODILE_STATE.CHASE;
-        game.showWarning("THE ANCIENT SWAMP GUARDIAN IS AWAKE!", 2.8, 2);
+        game.notifyEnemyChasing(this, "THE ANCIENT SWAMP GUARDIAN IS AWAKE!");
       }
 
       if (this.guardianState === "PATROL") {
@@ -3925,6 +3933,7 @@
             this.defeated = true;
             collisionManager.removeObject(this.id);
             game.showWarning("THE ANCIENT GUARDIAN HAS FALLEN!", 3.2, 3);
+            game.awardBossVictory(this.id);
           } else {
             game.showWarning("THE GUARDIAN STAGGERS! MOVE!", 2.4, 3);
           }
@@ -4075,6 +4084,151 @@
         }
         ctx.restore();
       }
+    }
+  }
+
+  class ScoreManager {
+    constructor() {
+      this.reset();
+    }
+
+    get score() {
+      return this.points;
+    }
+
+    reset() {
+      this.points = 0;
+      this.awardedRewards = new Set();
+      this.recordedCollectibles = new Set();
+      this.stats = {
+        coins: 0,
+        healthHerbs: 0,
+        staminaFruits: 0,
+        supplyBoxes: 0,
+        puzzlesCompleted: 0
+      };
+    }
+
+    award(rewardId, points) {
+      if (typeof rewardId !== "string" || rewardId.trim() === "") {
+        throw new TypeError("A score reward must have an identifier.");
+      }
+      if (!Number.isSafeInteger(points) || points < 0) {
+        throw new RangeError("Score rewards must be non-negative safe integers.");
+      }
+      if (this.awardedRewards.has(rewardId)) {
+        return false;
+      }
+
+      const nextScore = this.points + points;
+      if (!Number.isSafeInteger(nextScore)) {
+        throw new RangeError("The score exceeds the supported integer range.");
+      }
+      this.awardedRewards.add(rewardId);
+      this.points = nextScore;
+      return true;
+    }
+
+    recordCollectible(id, type) {
+      const statKey = {
+        [COLLECTIBLE_TYPE.SURVIVAL_COIN]: "coins",
+        [COLLECTIBLE_TYPE.HEALTH_HERB]: "healthHerbs",
+        [COLLECTIBLE_TYPE.STAMINA_FRUIT]: "staminaFruits",
+        [COLLECTIBLE_TYPE.SUPPLY_BOX]: "supplyBoxes"
+      }[type];
+      if (!statKey) {
+        throw new Error(`Cannot count unknown collectible type: ${type}`);
+      }
+      if (typeof id !== "string" || id.trim() === "") {
+        throw new TypeError("A collected item must have an identifier.");
+      }
+      if (this.recordedCollectibles.has(id)) {
+        return false;
+      }
+
+      this.recordedCollectibles.add(id);
+      this.stats[statKey] += 1;
+      return true;
+    }
+
+    awardPuzzle(puzzleId) {
+      if (!this.award(`puzzle:${puzzleId}`, 50)) {
+        return false;
+      }
+      this.stats.puzzlesCompleted += 1;
+      return true;
+    }
+
+    awardLevelCompletion(levelIndex) {
+      return this.award(`level-completion:${levelIndex}`, 100);
+    }
+
+    awardBossVictory(bossId) {
+      return this.award(`boss-victory:${bossId}`, 250);
+    }
+
+    getSummary() {
+      return { ...this.stats };
+    }
+  }
+
+  class NotificationManager {
+    constructor() {
+      this.entries = [];
+      this.maxEntries = 3;
+    }
+
+    add(text, color = "#e0e5d6", duration = 3) {
+      if (typeof text !== "string" || text.trim() === "") {
+        throw new TypeError("A notification must contain readable text.");
+      }
+      if (!Number.isFinite(duration) || duration <= 0) {
+        throw new RangeError("Notification duration must be positive.");
+      }
+
+      if (this.entries.length === this.maxEntries) {
+        this.entries.shift();
+      }
+      this.entries.push({ text, color, duration, remaining: duration });
+    }
+
+    clear() {
+      this.entries = [];
+    }
+
+    update(deltaTime) {
+      this.entries.forEach((entry) => {
+        entry.remaining = Math.max(0, entry.remaining - deltaTime);
+      });
+      this.entries = this.entries.filter((entry) => entry.remaining > 0);
+    }
+
+    draw(ctx) {
+      if (this.entries.length === 0) {
+        return;
+      }
+
+      ctx.save();
+      ctx.font = "9px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "left";
+      this.entries.forEach((entry, index) => {
+        const width = Math.min(312, Math.max(146, ctx.measureText(entry.text).width + 25));
+        const x = 982 - width;
+        const y = 137 + index * 29;
+        const opacity = Math.min(1, entry.remaining / Math.min(0.35, entry.duration));
+
+        ctx.save();
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = "rgba(10, 18, 14, 0.88)";
+        ctx.fillRect(x, y - 15, width, 23);
+        ctx.strokeStyle = "rgba(211, 224, 193, 0.24)";
+        ctx.strokeRect(x + 0.5, y - 14.5, width - 1, 22);
+        ctx.fillStyle = entry.color;
+        ctx.fillRect(x, y - 15, 3, 23);
+        ctx.fillText(entry.text, x + 10, y + 1, width - 18);
+        ctx.restore();
+      });
+      ctx.restore();
     }
   }
 
@@ -4325,32 +4479,61 @@
         return false;
       }
 
+      if (!game.scoreManager.recordCollectible(item.id, item.type)) {
+        return false;
+      }
       item.collected = true;
       this.collisionManager.removeObject(item.id);
       const player = game.renderer.player;
       let message;
       let color;
+      let notification;
       if (item.type === COLLECTIBLE_TYPE.HEALTH_HERB) {
-        game.healPlayer(20);
-        message = "+20 HEALTH";
+        const restored = game.healPlayer(20);
+        message = `+${restored} HEALTH`;
+        notification = restored > 0 ? `HEALTH RESTORED! +${restored}` : "HEALTH HERB COLLECTED!";
         color = "#a8d47a";
       } else if (item.type === COLLECTIBLE_TYPE.STAMINA_FRUIT) {
-        player.stamina.regenerateStamina(25);
-        message = "+25 STAMINA";
+        const restored = player.stamina.regenerateStamina(25);
+        message = `+${restored} STAMINA`;
+        notification = restored > 0 ? `STAMINA RESTORED! +${restored}` : "STAMINA FRUIT COLLECTED!";
         color = "#f4a36a";
       } else if (item.type === COLLECTIBLE_TYPE.SURVIVAL_COIN) {
-        game.score += 10;
+        game.awardPoints(`collectible:${item.id}`, 10, "COIN COLLECTED! +10", "#f5d477");
         message = "+10 SCORE";
         color = "#f5d477";
       } else {
-        game.healPlayer(15);
-        player.stamina.regenerateStamina(15);
+        const healthRestored = game.healPlayer(15);
+        const staminaRestored = player.stamina.regenerateStamina(15);
         message = "SUPPLIES COLLECTED";
+        notification = healthRestored > 0 || staminaRestored > 0
+          ? `SUPPLIES FOUND! +${healthRestored} HEALTH / +${staminaRestored} STAMINA`
+          : "SUPPLY BOX COLLECTED!";
         color = "#e1c18a";
       }
 
+      if (notification) {
+        game.notifications.add(notification, color);
+      }
       this.spawnCollectionEffect(item, message, color);
       return true;
+    }
+
+    getCounts() {
+      const counts = {
+        [COLLECTIBLE_TYPE.SURVIVAL_COIN]: { collected: 0, total: 0 },
+        [COLLECTIBLE_TYPE.HEALTH_HERB]: { collected: 0, total: 0 },
+        [COLLECTIBLE_TYPE.STAMINA_FRUIT]: { collected: 0, total: 0 },
+        [COLLECTIBLE_TYPE.SUPPLY_BOX]: { collected: 0, total: 0 }
+      };
+      this.items.forEach((item) => {
+        const counter = counts[item.type];
+        counter.total += 1;
+        if (item.collected) {
+          counter.collected += 1;
+        }
+      });
+      return counts;
     }
 
     spawnCollectionEffect(item, text, color) {
@@ -6748,17 +6931,7 @@
       ctx.font = "9px 'DM Mono', Consolas, monospace";
       ctx.fillStyle = "#a9b49f";
       ctx.fillText("OBJECTIVE", 423, 37);
-      const objective = game.levels.currentIndex === 0
-        ? "REACH THE EXIT"
-        : game.levels.currentIndex === 1
-          ? "MISSION: SURVIVE THE CROCODILE TERRITORY!"
-          : game.levels.currentIndex === 2
-            ? "MISSION: ESCAPE THE POISONOUS SWAMP!"
-            : game.levels.currentIndex === 3
-              ? "MISSION: SURVIVE THE FORGOTTEN FOREST!"
-              : game.levels.currentIndex === 4
-                ? "FINAL MISSION: ESCAPE THE SWAMP!"
-                : "SURVIVE THE WILDS";
+      const objective = game.getCurrentObjective();
       ctx.font = `${game.levels.currentIndex >= 1 && game.levels.currentIndex <= 4 ? 10 : 14}px 'DM Mono', Consolas, monospace`;
       ctx.fillStyle = "#e0e5d6";
       ctx.fillText(objective, 423, 56);
@@ -6771,10 +6944,50 @@
       this.drawHealthWarning(ctx, player, time);
       this.drawStaminaWarning(ctx, stamina, time, player.health <= 30 ? 116 : 82);
       this.drawTerrainWarning(ctx, game.hazardWarningMessage, game.hazardWarningTimer, time);
-      if (game.levels.currentIndex === 4 && game.boss) {
+      const bossEncounterActive = game.boss
+        && (game.boss.guardianState !== "PATROL"
+          || game.boss.health < game.boss.maxHealth
+          || game.boss.defeated);
+      if (game.levels.currentIndex === 4 && bossEncounterActive) {
         this.drawGuardianHealth(ctx, game.boss);
       }
+      this.drawCollectibleCounters(ctx, game);
+      game.notifications.draw(ctx);
       ctx.restore();
+    }
+
+    drawCollectibleCounters(ctx, game) {
+      const counts = game.collectibles.getCounts();
+      const puzzlesCompleted = game.puzzles.puzzles.filter((puzzle) => puzzle.completed).length;
+      const entries = [
+        { label: "COINS", value: counts[COLLECTIBLE_TYPE.SURVIVAL_COIN], color: "#f0ca63" },
+        { label: "HERBS", value: counts[COLLECTIBLE_TYPE.HEALTH_HERB], color: "#a8d47a" },
+        { label: "FRUIT", value: counts[COLLECTIBLE_TYPE.STAMINA_FRUIT], color: "#f4a36a" },
+        { label: "SUPPLY", value: counts[COLLECTIBLE_TYPE.SUPPLY_BOX], color: "#e1c18a" },
+        {
+          label: "PUZZLES",
+          value: { collected: puzzlesCompleted, total: game.puzzles.puzzles.length },
+          color: "#b8d7a1"
+        }
+      ];
+
+      ctx.fillStyle = "rgba(12, 20, 15, 0.78)";
+      ctx.fillRect(18, 535, 472, 32);
+      ctx.strokeStyle = "rgba(221, 231, 202, 0.17)";
+      ctx.strokeRect(18.5, 535.5, 471, 31);
+      ctx.font = "8px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "left";
+      let cursorX = 29;
+      entries.forEach((entry) => {
+        ctx.fillStyle = entry.color;
+        ctx.beginPath();
+        ctx.arc(cursorX + 2, 550, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        const text = `${entry.label} ${entry.value.collected}/${entry.value.total}`;
+        ctx.fillStyle = "#d6dece";
+        ctx.fillText(text, cursorX + 8, 553);
+        cursorX += ctx.measureText(text).width + 20;
+      });
     }
 
     drawGuardianHealth(ctx, boss) {
@@ -6800,7 +7013,7 @@
     }
 
     drawHealthBar(ctx, x, y, player) {
-      const percentage = player.displayHealth / player.maxHealth;
+      const percentage = Math.max(0, Math.min(1, player.displayHealth / player.maxHealth));
       const color = player.health <= 30
         ? "#d87563"
         : player.health <= 60
@@ -6821,7 +7034,7 @@
     }
 
     drawStaminaBar(ctx, x, y, stamina, time) {
-      const percentage = stamina.displayStamina / stamina.maxStamina;
+      const percentage = Math.max(0, Math.min(1, stamina.displayStamina / stamina.maxStamina));
       const color = stamina.currentStamina < stamina.lowStaminaThreshold
         ? "#d87563"
         : stamina.currentStamina < 60
@@ -6922,9 +7135,13 @@
     }
 
     formatTime(seconds) {
-      const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
-      const remainingSeconds = Math.floor(seconds % 60).toString().padStart(2, "0");
-      return `${minutes}:${remainingSeconds}`;
+      const totalSeconds = Math.floor(Number.isFinite(seconds) ? Math.max(0, seconds) : 0);
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60).toString().padStart(2, "0");
+      const remainingSeconds = (totalSeconds % 60).toString().padStart(2, "0");
+      return hours > 0
+        ? `${String(hours).padStart(2, "0")}:${minutes}:${remainingSeconds}`
+        : `${minutes}:${remainingSeconds}`;
     }
   }
 
@@ -6973,10 +7190,11 @@
       this.timedHazards.configureLevel(this.levels.currentIndex);
       this.collectibles = new CollectibleManager(this.collisions);
       this.audio = new AudioManager();
+      this.scoreManager = new ScoreManager();
+      this.notifications = new NotificationManager();
       this.state = GAME_STATE.MENU;
       this.menuView = "main";
       this.menuHistory = [];
-      this.score = 0;
       this.elapsed = 0;
       this.totalElapsed = 0;
       this.introPending = false;
@@ -7019,6 +7237,66 @@
       requestAnimationFrame((time) => this.gameLoop(time));
     }
 
+    get score() {
+      return this.scoreManager.score;
+    }
+
+    getCurrentObjective() {
+      return LEVEL_OBJECTIVES[this.levels.currentIndex] || "SURVIVE THE WILDS";
+    }
+
+    getFinalSummaryText() {
+      const stats = this.scoreManager.getSummary();
+      return `Final score: ${this.score}. Total survival time: ${this.renderer.formatTime(this.totalElapsed)}. Coins collected: ${stats.coins}. Levels completed: ${this.levels.completedLevels.size}/${this.levels.levels.length}. Puzzles completed: ${stats.puzzlesCompleted}.`;
+    }
+
+    awardPoints(rewardId, points, message, color) {
+      if (!this.scoreManager.award(rewardId, points)) {
+        return false;
+      }
+      this.notifications.add(message, color);
+      return true;
+    }
+
+    awardPuzzle(puzzleId) {
+      const rewardId = `${this.levels.currentIndex}:${puzzleId}`;
+      if (!this.scoreManager.awardPuzzle(rewardId)) {
+        return false;
+      }
+      this.notifications.add("PUZZLE COMPLETED! +50", "#b8d7a1");
+      return true;
+    }
+
+    awardLevelCompletion(levelIndex) {
+      if (!this.scoreManager.awardLevelCompletion(levelIndex)) {
+        return false;
+      }
+      this.notifications.add("LEVEL COMPLETED! +100", "#a9c77a");
+      return true;
+    }
+
+    awardBossVictory(bossId) {
+      if (!this.scoreManager.awardBossVictory(bossId)) {
+        return false;
+      }
+      this.notifications.add("BOSS DEFEATED! +250", "#efbd70");
+      return true;
+    }
+
+    notifyEnemyChasing(enemy, warningMessage) {
+      const enemyName = enemy instanceof SwampGuardian
+        ? "ANCIENT SWAMP GUARDIAN"
+        : enemy.creatureType
+          ? enemy.creatureType.replace(/-/g, " ").toUpperCase()
+          : "CROCODILE";
+      this.notifications.add(`${enemyName} CHASING!`, "#f0ca63");
+      this.showWarning(
+        warningMessage || `${enemyName} ALERT! IT'S CHASING YOU`,
+        2.4,
+        2
+      );
+    }
+
     gameLoop(time) {
       const deltaTime = this.lastFrameTime ? Math.min((time - this.lastFrameTime) / 1000, 0.1) : 0;
       this.lastFrameTime = time;
@@ -7027,6 +7305,7 @@
         if (!this.introPending) {
           this.elapsed += deltaTime;
           this.totalElapsed += deltaTime;
+          this.notifications.update(deltaTime);
           this.hazardWarningTimer = Math.max(0, this.hazardWarningTimer - deltaTime);
           if (this.hazardWarningTimer === 0) {
             this.hazardWarningMessage = "";
@@ -7051,6 +7330,8 @@
             this.completeLevel();
           }
         }
+      } else if (this.state === GAME_STATE.LEVEL_COMPLETE || this.state === GAME_STATE.GAME_OVER) {
+        this.notifications.update(deltaTime);
       } else if (this.state === GAME_STATE.MENU) {
         this.renderer.player.update(deltaTime, EMPTY_KEYS, false);
       }
@@ -7235,6 +7516,7 @@
         }
         this.menuView = "main";
         this.menuHistory = [];
+        this.notifications.clear();
         this.renderer.player.reset();
         this.setState(GAME_STATE.MENU);
       } else if (action === "restart" || action === "replay") {
@@ -7272,12 +7554,11 @@
       this.configureEnemiesForLevel(index);
       this.collectibles.configureLevel(index);
       if (resetScore) {
-        this.score = 0;
-      }
-      this.elapsed = 0;
-      if (index === 0 && resetScore) {
+        this.scoreManager.reset();
         this.totalElapsed = 0;
       }
+      this.elapsed = 0;
+      this.notifications.clear();
       this.hazardWarningMessage = "";
       this.hazardWarningTimer = 0;
       this.hazardWarningPriority = 0;
@@ -7292,6 +7573,7 @@
       this.configureTutorial(index);
       this.audio.ensureContext();
       this.setState(GAME_STATE.PLAYING);
+      this.notifications.add(`NEW OBJECTIVE! ${this.getCurrentObjective()}`, "#cbd2b8");
       if (index === 1) {
         this.showWarning("WARNING! DANGEROUS CROCODILES AHEAD!", 4.5, 1);
       }
@@ -7325,6 +7607,7 @@
       } else {
         this.levels.complete(this.levels.currentIndex);
       }
+      this.awardLevelCompletion(this.levels.currentIndex);
       this.renderLevelOptions();
       this.setState(GAME_STATE.LEVEL_COMPLETE);
       return true;
@@ -7590,14 +7873,14 @@
             ? "CONGRATULATIONS!"
             : `LEVEL ${this.levels.number} <em>COMPLETED!</em>`,
           copy: isUltimateSurvival
-            ? `YOU SURVIVED THE SWAMP! ALL 5 LEVELS COMPLETED! Final score: ${this.score}. Total survival time: ${this.renderer.formatTime(this.totalElapsed)}.`
-            : isCrocodileTerritory
-              ? `Final score: ${this.score}. You survived the crocodile territory and reached the exit. The marsh is yours - for now.`
+            ? `YOU SURVIVED THE SWAMP! ALL 5 LEVELS COMPLETED! ${this.getFinalSummaryText()}`
+            : `${this.getFinalSummaryText()} ${isCrocodileTerritory
+              ? "You survived the crocodile territory and reached the exit."
               : isPoisonousSwamp
-                ? `Final score: ${this.score}. You escaped the poisonous swamp and survived its toxic hazards.`
+                ? "You escaped the poisonous swamp and survived its toxic hazards."
                 : isForgottenForest
-                  ? `Final score: ${this.score}. You escaped the forgotten forest and survived its hidden traps and creatures.`
-                  : `Final score: ${this.score}. You survived the swamp and reached the exit.`,
+                  ? "You escaped the forgotten forest and survived its hidden traps and creatures."
+                  : "You survived the swamp and reached the exit."}`,
           button: isUltimateSurvival
             ? "PLAY AGAIN"
             : isSpecialCompletion
@@ -7617,7 +7900,7 @@
         [GAME_STATE.GAME_OVER]: {
           kicker: "EXPEDITION ENDED",
           title: "The swamp <em>prevails.</em>",
-          copy: `Final score: ${this.score}. Every expedition teaches you something. Gather your gear and try again.`,
+          copy: `${this.getFinalSummaryText()} Every expedition teaches you something. Gather your gear and try again.`,
           button: "RESTART",
           action: null,
           secondary: "Return to title",

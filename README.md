@@ -48,7 +48,11 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Working sound and music toggles plus master volume, using generated Web Audio sounds.
 - Central game states: `MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, and `GAME_OVER`.
 - Five-level progression with sequential unlocks, completed-level indicators, and saved completion progress.
-- HUD for health, stamina, score, elapsed time, and current level.
+- Responsive Canvas HUD for animated color-coded health and stamina bars, score, level timer, mission objective, and current level name.
+- Centralized `ScoreManager` with one-time rewards: survival coins +10, completed puzzles +50, completed levels +100, and defeating the Ancient Swamp Guardian +250.
+- Per-level coin, herb, fruit, and supply counters plus campaign totals in completion summaries.
+- A capped stack of brief HUD notifications for pickups, score awards, objectives, puzzle completions, and enemy chase alerts.
+- Completion and game-over summaries include final score, total survival time, campaign coins, completed levels, and puzzles.
 - Keyboard state tracking, Enter or Space to start from the main menu, and Escape to pause or continue.
 - RequestAnimationFrame render loop with elapsed-time tracking while playing.
 
@@ -76,6 +80,14 @@ swampSurvivalGame.takePlayerDamage(100); // game over
 ```
 
 The reusable damage API powers the hazards and enemies across all five playable levels.
+
+## Phase 18 HUD and scoring
+
+The in-game HUD shows health, stamina, score, the current level timer, mission objective, level name, and collectible/puzzle progress. Health and stamina bars animate toward their current values and change color as they fall; the timer pauses with gameplay and resets when a level is restarted.
+
+Collect a survival coin for **10 points**, complete a puzzle for **50 points**, and reach a level exit for **100 points**. Defeating the Ancient Swamp Guardian by baiting its charge into a ruin awards **250 points**. Each reward is granted once per expedition. Collectible counters reset when a level restarts; campaign totals appear in the completion and game-over summaries.
+
+To test scoring and counters, collect one of the visible items and watch its HUD counter and notification update. Step on Level 1's pressure plate to verify the puzzle bonus, then complete a level to verify the completion bonus. Pause with **Escape** and confirm the timer stops; resume to continue it. In Level 5, trigger the Guardian encounter to show its health bar, then defeat it to verify the boss reward. Resize the browser to check that the 1000 × 600 canvas and its HUD retain their proportions.
 
 Collision objects can be added from the browser console while playing. This places a strong hazard directly on the player's current hitbox; it damages once on contact and can be removed afterward:
 
