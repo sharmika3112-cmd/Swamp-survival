@@ -13,6 +13,8 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Four cached environment layers: distant forest and sky, midground jungle, muddy terrain and water, and foreground vegetation.
 - Detailed swamp scene with large trunks, hanging vines, dense bushes, reeds, tall grass, rocks, and fallen logs.
 - Animated water ripples, reflections, floating leaves, bobbing lily pads, occasional bubbles, fog, fireflies, dust, and gentle lighting.
+- Original Canvas-drawn explorer with a reusable `Player` class, idle breathing, directional flipping, shadow, backpack, hat, survival jacket, trousers, and boots.
+- Animation-ready `IDLE`, `WALK`, `RUN`, and `JUMP` states; only idle runs automatically until movement is added.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
 - Keyboard controls reference and Escape navigation between menu panels.
@@ -28,8 +30,8 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - **Mouse / touch:** Navigate the menu and activate buttons.
 - **Enter:** Start from the main menu or resume from pause.
 - **Escape:** Return to the previous menu panel, pause, or resume.
-- **A / Left Arrow:** Move left (planned; movement is not implemented yet).
-- **D / Right Arrow:** Move right (planned; movement is not implemented yet).
+- **A / Left Arrow:** Face left; movement is not implemented yet.
+- **D / Right Arrow:** Face right; movement is not implemented yet.
 - **W / Up Arrow / Space:** Jump (planned; jumping is not implemented yet).
 - **Shift:** Run (planned; running is not implemented yet).
 

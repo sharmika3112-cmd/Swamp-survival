@@ -10,6 +10,9 @@
     LEVEL_COMPLETE: "LEVEL_COMPLETE",
     GAME_OVER: "GAME_OVER"
   });
+  const PLAYER_ANIMATIONS = new Set(["IDLE", "WALK", "RUN", "JUMP"]);
+  const PLAYER_FRAME_RATES = Object.freeze({ IDLE: 4, WALK: 10, RUN: 16, JUMP: 12 });
+  const PLAYER_FRAME_COUNTS = Object.freeze({ IDLE: 2, WALK: 8, RUN: 8, JUMP: 5 });
 
   const LEVELS = Object.freeze([
     { name: "Southern Marshes", available: true },
@@ -102,7 +105,11 @@
       }
 
       this.keysDown.add(key);
-      if (key === "enter" || key === " ") {
+      if (key === "a" || key === "arrowleft") {
+        this.onAction("face-left");
+      } else if (key === "d" || key === "arrowright") {
+        this.onAction("face-right");
+      } else if (key === "enter" || key === " ") {
         if (!targetIsControl) {
           this.onAction("confirm");
         }
@@ -211,9 +218,370 @@
     }
   }
 
+  class Player {
+    constructor(x, y) {
+      this.spawnX = x;
+      this.spawnY = y;
+      this.width = 58;
+      this.height = 116;
+      this.speed = 175;
+      this.x = x;
+      this.y = y;
+      this.direction = "right";
+      this.currentAnimation = "IDLE";
+      this.currentFrame = 0;
+      this.grounded = true;
+      this.animationTime = 0;
+      this.transitionTime = 0;
+      this.lastStride = 0;
+      this.lastArmSwing = 0;
+      this.lastLean = 0;
+      this.transitionFromStride = 0;
+      this.transitionFromArmSwing = 0;
+      this.transitionFromLean = 0;
+    }
+
+    update(deltaTime) {
+      if (deltaTime <= 0) {
+        return;
+      }
+
+      this.animationTime += deltaTime;
+      this.transitionTime = Math.min(this.transitionTime + deltaTime, 0.18);
+
+      this.currentFrame = Math.floor(this.animationTime * PLAYER_FRAME_RATES[this.currentAnimation])
+        % PLAYER_FRAME_COUNTS[this.currentAnimation];
+
+      if (this.currentAnimation === "JUMP" && this.animationTime >= 0.76) {
+        this.grounded = true;
+        this.setAnimation("IDLE");
+      }
+    }
+
+    draw(ctx) {
+      const centerX = this.x + this.width / 2;
+      const groundY = this.y + this.height;
+      const jumpProgress = this.currentAnimation === "JUMP"
+        ? Math.min(this.animationTime / 0.76, 1)
+        : 0;
+      const jumpLift = Math.sin(jumpProgress * Math.PI) * 23;
+      const idleBreath = this.currentAnimation === "IDLE"
+        ? Math.sin(this.animationTime * 2.3) * 1.15
+        : 0;
+      const shadowScale = 1 - jumpLift / 90;
+
+      ctx.save();
+      ctx.fillStyle = `rgba(11, 17, 12, ${0.34 - jumpLift / 180})`;
+      ctx.beginPath();
+      ctx.ellipse(centerX, groundY + 2, 24 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(centerX, groundY - jumpLift + idleBreath);
+      ctx.scale(this.direction === "left" ? -1 : 1, 1);
+      const linearTransition = Math.min(this.transitionTime / 0.18, 1);
+      const transition = linearTransition * linearTransition * (3 - 2 * linearTransition);
+      const locomotion = this.currentAnimation === "WALK"
+        ? 0.36
+        : this.currentAnimation === "RUN"
+          ? 0.72
+          : 0;
+      const cycleRate = this.currentAnimation === "RUN" ? 13 : 7;
+      const targetStride = Math.sin(this.animationTime * cycleRate) * locomotion;
+      const targetArmSwing = Math.sin(this.animationTime * cycleRate + Math.PI) * locomotion;
+      const targetLean = this.currentAnimation === "RUN" ? 0.055 : 0;
+      const stride = this.transitionFromStride + (targetStride - this.transitionFromStride) * transition;
+      const armSwing = this.transitionFromArmSwing + (targetArmSwing - this.transitionFromArmSwing) * transition;
+      const lean = this.transitionFromLean + (targetLean - this.transitionFromLean) * transition;
+      const jumpPose = jumpProgress > 0 ? Math.sin(jumpProgress * Math.PI) : 0;
+      const jumpTuck = jumpPose * 5;
+
+      this.lastStride = stride;
+      this.lastArmSwing = armSwing;
+      this.lastLean = lean;
+      ctx.rotate(lean);
+      this.drawBackpack(ctx);
+      this.drawArm(ctx, -1, armSwing, jumpPose);
+      this.drawLeg(ctx, -1, stride, jumpTuck);
+      this.drawLeg(ctx, 1, -stride, jumpTuck);
+      this.drawTorso(ctx);
+      this.drawArm(ctx, 1, -armSwing, jumpPose);
+      this.drawHeadAndHat(ctx);
+      this.drawEquipment(ctx);
+      ctx.restore();
+    }
+
+    drawBackpack(ctx) {
+      ctx.fillStyle = "#473f2c";
+      ctx.beginPath();
+      ctx.moveTo(-17, -78);
+      ctx.quadraticCurveTo(-22, -80, -23, -73);
+      ctx.lineTo(-22, -53);
+      ctx.quadraticCurveTo(-20, -48, -14, -50);
+      ctx.lineTo(-8, -54);
+      ctx.lineTo(-9, -76);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#716042";
+      ctx.fillRect(-21, -71, 12, 4);
+      ctx.fillStyle = "#273a2b";
+      ctx.fillRect(-20, -66, 10, 11);
+      ctx.strokeStyle = "#a18a58";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-19, -76);
+      ctx.lineTo(-10, -75);
+      ctx.stroke();
+    }
+
+    drawLeg(ctx, side, stride, tuck) {
+      const hipX = side * 5;
+      const kneeX = hipX + stride * 13;
+      const footX = hipX + stride * 20;
+      const kneeY = -24 + Math.abs(stride) * 2 - tuck * 1.4;
+      const footY = -7 - tuck - Math.max(0, stride * 5);
+
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#322f25";
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(hipX, -47);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#765c3b";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(hipX, -47);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(190, 151, 92, 0.42)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(hipX + 2, -40);
+      ctx.lineTo(kneeX + 2, kneeY - 1);
+      ctx.stroke();
+
+      ctx.fillStyle = "#332d23";
+      ctx.beginPath();
+      ctx.moveTo(footX - 5, footY - 3);
+      ctx.lineTo(footX + 3, footY - 3);
+      ctx.lineTo(footX + 10, footY + 1);
+      ctx.lineTo(footX + 9, footY + 5);
+      ctx.lineTo(footX - 6, footY + 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#685039";
+      ctx.fillRect(footX - 5, footY - 6, 9, 4);
+      ctx.strokeStyle = "#b19762";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(footX - 1, footY - 5);
+      ctx.lineTo(footX + 3, footY - 2);
+      ctx.stroke();
+    }
+
+    drawArm(ctx, side, swing, jumpPose) {
+      const shoulderX = side * 10;
+      const elbowX = side * (16 + jumpPose * 2) + swing * 11;
+      const elbowY = -57 + Math.abs(swing) * 2 - jumpPose * 9;
+      const wristX = side * (15 + jumpPose * 6) + swing * 16;
+      const wristY = -39 + Math.abs(swing) * 4 - jumpPose * 17;
+
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#17271d";
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, -76);
+      ctx.lineTo(elbowX, elbowY);
+      ctx.lineTo(wristX, wristY);
+      ctx.stroke();
+      ctx.strokeStyle = "#31513a";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(shoulderX, -76);
+      ctx.lineTo(elbowX, elbowY);
+      ctx.lineTo(wristX, wristY);
+      ctx.stroke();
+      ctx.strokeStyle = "#b49a63";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(wristX - 3, wristY + 1);
+      ctx.lineTo(wristX + 3, wristY + 1);
+      ctx.stroke();
+      ctx.fillStyle = "#bd9468";
+      ctx.beginPath();
+      ctx.ellipse(wristX, wristY + 5, 3.2, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawTorso(ctx) {
+      const jacket = ctx.createLinearGradient(-14, -82, 16, -43);
+      jacket.addColorStop(0, "#456344");
+      jacket.addColorStop(0.48, "#304d36");
+      jacket.addColorStop(1, "#243c2d");
+      ctx.fillStyle = "#17271e";
+      ctx.beginPath();
+      ctx.moveTo(-11, -81);
+      ctx.lineTo(-15, -73);
+      ctx.lineTo(-12, -48);
+      ctx.quadraticCurveTo(0, -42, 13, -48);
+      ctx.lineTo(15, -73);
+      ctx.lineTo(10, -81);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = jacket;
+      ctx.beginPath();
+      ctx.moveTo(-10, -80);
+      ctx.lineTo(-13, -72);
+      ctx.lineTo(-10, -49);
+      ctx.quadraticCurveTo(0, -45, 11, -49);
+      ctx.lineTo(13, -72);
+      ctx.lineTo(9, -80);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#d0bd87";
+      ctx.beginPath();
+      ctx.moveTo(-7, -81);
+      ctx.lineTo(0, -72);
+      ctx.lineTo(7, -81);
+      ctx.lineTo(3, -85);
+      ctx.lineTo(-4, -85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(193, 172, 117, 0.75)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -72);
+      ctx.lineTo(0, -50);
+      ctx.stroke();
+
+      ctx.fillStyle = "#405c3c";
+      ctx.fillRect(-10, -67, 6, 8);
+      ctx.fillRect(4, -67, 6, 8);
+      ctx.strokeStyle = "#9c8958";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-10, -67, 6, 8);
+      ctx.strokeRect(4, -67, 6, 8);
+      ctx.fillStyle = "#baa36b";
+      ctx.fillRect(-13, -51, 26, 4);
+    }
+
+    drawHeadAndHat(ctx) {
+      ctx.fillStyle = "#b88761";
+      ctx.fillRect(-3, -88, 7, 9);
+      ctx.fillStyle = "#cc9b70";
+      ctx.beginPath();
+      ctx.ellipse(2, -94, 7, 9, 0.06, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#302a21";
+      ctx.beginPath();
+      ctx.arc(6, -95, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#493729";
+      ctx.beginPath();
+      ctx.ellipse(-1, -99, 5, 3, -0.2, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#b69a60";
+      ctx.beginPath();
+      ctx.ellipse(0, -103, 17, 3.5, 0.02, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#a88a53";
+      ctx.beginPath();
+      ctx.moveTo(-10, -104);
+      ctx.lineTo(-8, -111);
+      ctx.quadraticCurveTo(0, -115, 8, -111);
+      ctx.lineTo(10, -104);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#5c5838";
+      ctx.fillRect(-9, -106, 18, 2.4);
+      ctx.fillStyle = "rgba(230, 214, 159, 0.46)";
+      ctx.fillRect(-5, -110, 9, 1);
+    }
+
+    drawEquipment(ctx) {
+      ctx.fillStyle = "#5c4931";
+      ctx.fillRect(10, -52, 9, 12);
+      ctx.fillStyle = "#9b8051";
+      ctx.fillRect(11, -54, 7, 3);
+      ctx.strokeStyle = "rgba(221, 193, 127, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-9, -77);
+      ctx.lineTo(5, -51);
+      ctx.stroke();
+      ctx.fillStyle = "#6d7546";
+      ctx.beginPath();
+      ctx.ellipse(-15, -52, 3.2, 6, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#d5c28a";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-15, -57);
+      ctx.lineTo(-15, -47);
+      ctx.stroke();
+    }
+
+    setAnimation(animation) {
+      if (!PLAYER_ANIMATIONS.has(animation)) {
+        throw new Error(`Unknown player animation: ${animation}`);
+      }
+      if (animation === this.currentAnimation) {
+        return;
+      }
+
+      this.currentAnimation = animation;
+      this.currentFrame = 0;
+      this.animationTime = 0;
+      this.transitionTime = 0;
+      this.transitionFromStride = this.lastStride;
+      this.transitionFromArmSwing = this.lastArmSwing;
+      this.transitionFromLean = this.lastLean;
+      this.grounded = animation !== "JUMP";
+    }
+
+    changeDirection(direction) {
+      if (direction !== "left" && direction !== "right") {
+        throw new Error(`Unknown player direction: ${direction}`);
+      }
+      this.direction = direction;
+    }
+
+    reset() {
+      this.x = this.spawnX;
+      this.y = this.spawnY;
+      this.direction = "right";
+      this.currentAnimation = "IDLE";
+      this.currentFrame = 0;
+      this.grounded = true;
+      this.animationTime = 0;
+      this.transitionTime = 0;
+      this.lastStride = 0;
+      this.lastArmSwing = 0;
+      this.lastLean = 0;
+      this.transitionFromStride = 0;
+      this.transitionFromArmSwing = 0;
+      this.transitionFromLean = 0;
+    }
+
+    getBounds() {
+      return { x: this.x, y: this.y, width: this.width, height: this.height };
+    }
+  }
+
   class SwampRenderer {
     constructor(context) {
       this.context = context;
+      this.player = new Player(GAME_WIDTH / 2 - 29, GAME_HEIGHT - 247);
       this.lilyPads = [
         { x: 105, y: 219, size: 1.08, phase: 0.2 },
         { x: 226, y: 287, size: 0.78, phase: 1.7 },
@@ -315,12 +683,13 @@
       const ctx = this.context;
       ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
       this.updateParticles(deltaTime);
+      this.player.update(deltaTime);
       ctx.drawImage(this.layers[0], 0, 0);
       ctx.drawImage(this.layers[1], 0, 0);
       ctx.drawImage(this.layers[2], 0, 0);
       this.drawWaterAnimations(ctx, time);
       this.drawVines(ctx, time);
-      this.drawPlayer(ctx);
+      this.drawPlayer(ctx, time);
       ctx.drawImage(this.layers[3], 0, 0);
       this.drawSwayingGrass(ctx, time);
       this.drawAtmosphericLighting(ctx, time);
@@ -979,36 +1348,7 @@
     }
 
     drawPlayer(ctx) {
-      ctx.save();
-      ctx.translate(499, 413);
-      ctx.fillStyle = "rgba(18, 24, 17, 0.4)";
-      ctx.beginPath();
-      ctx.ellipse(1, 19, 14, 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#263a2d";
-      ctx.beginPath();
-      ctx.ellipse(0, 3, 9, 13, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#b39d6f";
-      ctx.beginPath();
-      ctx.arc(0, -12, 6, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = "#c1ad79";
-      ctx.beginPath();
-      ctx.ellipse(0, -18, 10, 3, 0, Math.PI, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(-8, -20, 16, 2);
-
-      ctx.strokeStyle = "rgba(224, 210, 158, 0.7)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(8, -3);
-      ctx.lineTo(13, 13);
-      ctx.stroke();
-      ctx.restore();
+      this.player.draw(ctx);
     }
 
     drawFireflies(ctx, time) {
@@ -1141,6 +1481,16 @@
     }
 
     handleInput(action) {
+      if (this.state === GAME_STATE.PLAYING && action === "face-left") {
+        this.renderer.player.changeDirection("left");
+        return;
+      }
+
+      if (this.state === GAME_STATE.PLAYING && action === "face-right") {
+        this.renderer.player.changeDirection("right");
+        return;
+      }
+
       if (action === "confirm") {
         if (this.state === GAME_STATE.MENU && this.menuView === "main") {
           this.startLevel(0);
@@ -1303,6 +1653,7 @@
       this.stamina = 100;
       this.score = 0;
       this.elapsed = 0;
+      this.renderer.player.reset();
       this.menuHistory = [];
       this.audio.ensureContext();
       this.setState(GAME_STATE.PLAYING);
