@@ -28,11 +28,15 @@
   const PROGRESS_STORAGE_KEY = "swamp-survival-progress-v1";
   const EMPTY_KEYS = new Set();
   const GAME_STATE = Object.freeze({
-    MENU: "MENU",
+    MAIN_MENU: "MAIN_MENU",
+    MENU: "MAIN_MENU",
+    LEVEL_SELECT: "LEVEL_SELECT",
     PLAYING: "PLAYING",
     PAUSED: "PAUSED",
-    LEVEL_COMPLETE: "LEVEL_COMPLETE",
-    GAME_OVER: "GAME_OVER"
+    LEVEL_COMPLETED: "LEVEL_COMPLETED",
+    LEVEL_COMPLETE: "LEVEL_COMPLETED",
+    GAME_OVER: "GAME_OVER",
+    VICTORY: "VICTORY"
   });
   const PLAYER_ANIMATIONS = new Set(["IDLE", "WALK", "RUN", "JUMP"]);
   const PLAYER_FRAME_RATES = Object.freeze({ IDLE: 4, WALK: 10, RUN: 16, JUMP: 12 });
@@ -2529,6 +2533,7 @@
   ]);
 
   function loadSavedProgress(levelCount) {
+    const emptyProgress = { completedLevels: [], unlockedLevels: [] };
     let serialized;
     try {
       serialized = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
@@ -2538,11 +2543,11 @@
         throw error;
       }
       console.warn("Swamp Survival could not read saved progress.", error);
-      return [];
+      return emptyProgress;
     }
 
     if (!serialized) {
-      return [];
+      return emptyProgress;
     }
 
     let savedProgress;
@@ -2553,31 +2558,41 @@
         throw error;
       }
       console.warn("Swamp Survival found invalid saved progress.", error);
-      return [];
+      return emptyProgress;
     }
 
-    if (!savedProgress || !Array.isArray(savedProgress.completedLevels)) {
+    if (!savedProgress
+      || typeof savedProgress !== "object"
+      || (!Array.isArray(savedProgress.completedLevels)
+        && !Array.isArray(savedProgress.unlockedLevels))) {
       console.warn("Swamp Survival found invalid saved progress.");
-      return [];
+      return emptyProgress;
     }
 
-    return savedProgress.completedLevels.filter((index) => (
-      Number.isInteger(index) && index >= 0 && index < levelCount
-    ));
+    const isValidLevel = (index) => Number.isInteger(index) && index >= 0 && index < levelCount;
+    return {
+      completedLevels: Array.isArray(savedProgress.completedLevels)
+        ? savedProgress.completedLevels.filter(isValidLevel)
+        : [],
+      unlockedLevels: Array.isArray(savedProgress.unlockedLevels)
+        ? savedProgress.unlockedLevels.filter(isValidLevel)
+        : []
+    };
   }
 
   class LevelManager {
     constructor(levels) {
       this.levels = levels;
       this.currentIndex = 0;
-      this.completedLevels = new Set(loadSavedProgress(levels.length));
+      const savedProgress = loadSavedProgress(levels.length);
+      this.completedLevels = new Set(savedProgress.completedLevels);
       this.unlockedLevels = new Set(
         levels.reduce((unlocked, level, index) => {
           if (level.available) {
             unlocked.push(index);
           }
           return unlocked;
-        }, [])
+        }, []).concat(savedProgress.unlockedLevels)
       );
       this.completedLevels.forEach((index) => {
         this.unlockedLevels.add(index);
@@ -2632,7 +2647,8 @@
 
     saveProgress() {
       const progress = JSON.stringify({
-        completedLevels: Array.from(this.completedLevels).sort((first, second) => first - second)
+        completedLevels: Array.from(this.completedLevels).sort((first, second) => first - second),
+        unlockedLevels: Array.from(this.unlockedLevels).sort((first, second) => first - second)
       });
       try {
         window.localStorage.setItem(PROGRESS_STORAGE_KEY, progress);
@@ -4754,13 +4770,13 @@
         this.drawCrocodileWarningSigns(ctx, time);
       }
       this.drawExit(ctx, time, game);
-      if (game.state !== GAME_STATE.MENU) {
+      if (!game.isMenuState) {
         game.puzzles.draw(ctx, time, this.player, game);
       }
       if (levelIndex !== 2 && levelIndex !== 3 && levelIndex !== 4) {
         this.drawVines(ctx, time);
       }
-      if (game.state !== GAME_STATE.MENU) {
+      if (!game.isMenuState) {
         game.collectibles.drawItems(ctx, time);
       }
       this.drawPlayer(ctx, time);
@@ -4775,10 +4791,10 @@
       this.drawDust(ctx, time, levelIndex);
       this.drawFireflies(ctx, time, levelIndex);
       this.drawHazardMarkers(ctx, time, levelIndex);
-      if (game.state !== GAME_STATE.MENU) {
+      if (!game.isMenuState) {
         game.puzzles.drawInteractionPrompt(ctx, this.player, game);
       }
-      if (game.state !== GAME_STATE.MENU) {
+      if (!game.isMenuState) {
         game.collectibles.drawEffects(ctx);
       }
       game.collisions.drawDebug(ctx, this.player);
@@ -4787,10 +4803,10 @@
         game.timedHazards.drawDebug(ctx);
       }
 
-      if (game.state !== GAME_STATE.MENU) {
+      if (!game.isMenuState) {
         this.drawHud(ctx, game, time);
       }
-      if (game.state === GAME_STATE.LEVEL_COMPLETE && levelIndex === 4) {
+      if (game.state === GAME_STATE.VICTORY) {
         this.drawVictoryCelebration(ctx, time);
       }
     }
@@ -4798,7 +4814,7 @@
     drawExit(ctx, time, game) {
       const levelIndex = game.levels.currentIndex;
       const exit = LEVEL_EXITS[levelIndex];
-      if (game.state === GAME_STATE.MENU || !exit) {
+      if (game.isMenuState || !exit) {
         return;
       }
 
@@ -7164,6 +7180,7 @@
       this.coordinatesLocation = document.getElementById("coordinates-location");
       this.mainMenu = document.getElementById("main-menu");
       this.levelList = document.getElementById("level-list");
+      this.levelSelectCopy = this.mainMenu.querySelector('[data-menu-view="levels"] .dialog-copy');
       this.soundToggle = document.getElementById("sound-toggle");
       this.musicToggle = document.getElementById("music-toggle");
       this.volumeControl = document.getElementById("volume-control");
@@ -7192,7 +7209,7 @@
       this.audio = new AudioManager();
       this.scoreManager = new ScoreManager();
       this.notifications = new NotificationManager();
-      this.state = GAME_STATE.MENU;
+      this.state = GAME_STATE.MAIN_MENU;
       this.menuView = "main";
       this.menuHistory = [];
       this.elapsed = 0;
@@ -7239,6 +7256,10 @@
 
     get score() {
       return this.scoreManager.score;
+    }
+
+    get isMenuState() {
+      return this.state === GAME_STATE.MAIN_MENU || this.state === GAME_STATE.LEVEL_SELECT;
     }
 
     getCurrentObjective() {
@@ -7315,13 +7336,25 @@
           this.collectibles.update(deltaTime);
           this.collisions.updatePlayer(
             this.renderer.player,
-            (object, player) => this.handleCollision(object, player)
+            (object, player) => {
+              if (this.state !== GAME_STATE.PLAYING) {
+                return false;
+              }
+              const handled = this.handleCollision(object, player);
+              return this.state === GAME_STATE.PLAYING && handled;
+            }
           );
           this.enemies.forEach((enemy) => {
-            enemy.update(deltaTime, this.renderer.player, this.collisions, this);
+            if (this.state === GAME_STATE.PLAYING) {
+              enemy.update(deltaTime, this.renderer.player, this.collisions, this);
+            }
           });
-          this.timedHazards.update(deltaTime, this.renderer.player, this);
-          this.puzzles.update(deltaTime, this.renderer.player, this);
+          if (this.state === GAME_STATE.PLAYING) {
+            this.timedHazards.update(deltaTime, this.renderer.player, this);
+          }
+          if (this.state === GAME_STATE.PLAYING) {
+            this.puzzles.update(deltaTime, this.renderer.player, this);
+          }
           const exit = LEVEL_EXITS[this.levels.currentIndex];
           if (this.state === GAME_STATE.PLAYING
             && exit
@@ -7330,9 +7363,11 @@
             this.completeLevel();
           }
         }
-      } else if (this.state === GAME_STATE.LEVEL_COMPLETE || this.state === GAME_STATE.GAME_OVER) {
+      } else if (this.state === GAME_STATE.LEVEL_COMPLETED
+        || this.state === GAME_STATE.VICTORY
+        || this.state === GAME_STATE.GAME_OVER) {
         this.notifications.update(deltaTime);
-      } else if (this.state === GAME_STATE.MENU) {
+      } else if (this.isMenuState) {
         this.renderer.player.update(deltaTime, EMPTY_KEYS, false);
       }
 
@@ -7354,7 +7389,7 @@
       if (action === "jump") {
         if (this.state === GAME_STATE.PLAYING) {
           this.renderer.player.jump();
-        } else if (this.state === GAME_STATE.MENU && this.menuView === "main" && key === " ") {
+        } else if (this.state === GAME_STATE.MAIN_MENU && this.menuView === "main" && key === " ") {
           this.startLevel(0);
         } else if (this.state === GAME_STATE.PAUSED && key === " ") {
           this.startOrResume();
@@ -7363,7 +7398,7 @@
       }
 
       if (action === "confirm") {
-        if (this.state === GAME_STATE.MENU && this.menuView === "main") {
+        if (this.state === GAME_STATE.MAIN_MENU && this.menuView === "main") {
           this.startLevel(0);
         } else if (this.state === GAME_STATE.PAUSED) {
           this.startOrResume();
@@ -7377,14 +7412,15 @@
           this.setState(GAME_STATE.PAUSED);
         } else if (this.state === GAME_STATE.PAUSED) {
           this.setState(GAME_STATE.PLAYING);
-        } else if (this.state === GAME_STATE.MENU && this.menuView !== "main") {
+        } else if (this.state === GAME_STATE.LEVEL_SELECT
+          || (this.state === GAME_STATE.MAIN_MENU && this.menuView !== "main")) {
           this.backToPreviousMenu();
         }
       }
     }
 
     handleMenuClick(event) {
-      if (this.state !== GAME_STATE.MENU) {
+      if (!this.isMenuState) {
         return;
       }
 
@@ -7429,12 +7465,20 @@
     navigateMenu(view) {
       this.menuHistory.push(this.menuView);
       this.menuView = view;
-      this.updateMenuView();
+      if (view === "levels") {
+        this.setState(GAME_STATE.LEVEL_SELECT);
+      } else {
+        this.updateMenuView();
+      }
     }
 
     backToPreviousMenu() {
       this.menuView = this.menuHistory.pop() || "main";
-      this.updateMenuView();
+      if (this.state === GAME_STATE.LEVEL_SELECT && this.menuView !== "levels") {
+        this.setState(GAME_STATE.MAIN_MENU);
+      } else {
+        this.updateMenuView();
+      }
     }
 
     updateMenuView() {
@@ -7451,6 +7495,11 @@
 
     renderLevelOptions() {
       this.levelList.replaceChildren();
+      const completedCount = this.levels.completedLevels.size;
+      const unlockedCount = this.levels.unlockedLevels.size;
+      this.levelSelectCopy.textContent = completedCount > 0
+        ? `${completedCount} of ${this.levels.levels.length} levels completed. ${unlockedCount} routes are currently unlocked.`
+        : "Only the first trail is open. The rest of the marsh is waiting to be charted.";
       this.levels.levels.forEach((level, index) => {
         const unlocked = this.levels.isUnlocked(index);
         const completed = this.levels.isCompleted(index);
@@ -7492,16 +7541,14 @@
     }
 
     handlePrimaryAction() {
-      if (this.state === GAME_STATE.MENU || this.state === GAME_STATE.PAUSED) {
+      if (this.state === GAME_STATE.MAIN_MENU || this.state === GAME_STATE.PAUSED) {
         this.startOrResume();
       } else if (this.state === GAME_STATE.GAME_OVER) {
         this.restart();
-      } else if (this.state === GAME_STATE.LEVEL_COMPLETE) {
-        if (this.levels.currentIndex === 4) {
-          this.startLevel(0);
-        } else {
-          this.startNextLevel();
-        }
+      } else if (this.state === GAME_STATE.LEVEL_COMPLETED) {
+        this.startNextLevel();
+      } else if (this.state === GAME_STATE.VICTORY) {
+        this.startLevel(0);
       }
     }
 
@@ -7511,27 +7558,27 @@
           this.startOrResume();
         }
       } else if (action === "menu") {
-        if (this.state === GAME_STATE.MENU) {
+        if (this.state === GAME_STATE.MAIN_MENU && this.menuView === "main") {
           return;
         }
         this.menuView = "main";
         this.menuHistory = [];
         this.notifications.clear();
         this.renderer.player.reset();
-        this.setState(GAME_STATE.MENU);
+        this.setState(GAME_STATE.MAIN_MENU);
       } else if (action === "restart" || action === "replay") {
-        if ([GAME_STATE.PAUSED, GAME_STATE.GAME_OVER, GAME_STATE.LEVEL_COMPLETE].includes(this.state)) {
+        if ([GAME_STATE.PAUSED, GAME_STATE.GAME_OVER, GAME_STATE.LEVEL_COMPLETED].includes(this.state)) {
           this.restart();
         }
-      } else if (action === "play-again" && this.state === GAME_STATE.LEVEL_COMPLETE) {
+      } else if (action === "play-again" && this.state === GAME_STATE.VICTORY) {
         this.startLevel(0);
-      } else if (action === "next" && this.state === GAME_STATE.LEVEL_COMPLETE) {
+      } else if (action === "next" && this.state === GAME_STATE.LEVEL_COMPLETED) {
         this.startNextLevel();
       }
     }
 
     startOrResume() {
-      if (this.state === GAME_STATE.MENU) {
+      if (this.state === GAME_STATE.MAIN_MENU) {
         this.startLevel(0);
         return;
       }
@@ -7580,7 +7627,7 @@
     }
 
     startNextLevel() {
-      if (this.state !== GAME_STATE.LEVEL_COMPLETE) {
+      if (this.state !== GAME_STATE.LEVEL_COMPLETED) {
         return false;
       }
 
@@ -7588,7 +7635,7 @@
         this.loadLevel(this.levels.currentIndex, false);
         return true;
       } else {
-        this.setState(GAME_STATE.MENU);
+        this.setState(GAME_STATE.MAIN_MENU);
         return false;
       }
     }
@@ -7602,14 +7649,17 @@
         return false;
       }
 
-      if (this.levels.currentIndex === 4) {
+      if (this.levels.currentIndex === this.levels.levels.length - 1) {
         this.levels.completeCampaign();
+        this.awardLevelCompletion(this.levels.currentIndex);
+        this.renderLevelOptions();
+        this.setState(GAME_STATE.VICTORY);
       } else {
         this.levels.complete(this.levels.currentIndex);
+        this.awardLevelCompletion(this.levels.currentIndex);
+        this.renderLevelOptions();
+        this.setState(GAME_STATE.LEVEL_COMPLETED);
       }
-      this.awardLevelCompletion(this.levels.currentIndex);
-      this.renderLevelOptions();
-      this.setState(GAME_STATE.LEVEL_COMPLETE);
       return true;
     }
 
@@ -7820,13 +7870,17 @@
         ? "EXPEDITION IN PROGRESS"
         : this.state === GAME_STATE.PAUSED
           ? "EXPEDITION PAUSED"
-          : this.state === GAME_STATE.LEVEL_COMPLETE
+          : this.state === GAME_STATE.LEVEL_COMPLETED
             ? "AREA SECURED"
+            : this.state === GAME_STATE.VICTORY
+              ? "CAMPAIGN COMPLETE"
             : this.state === GAME_STATE.GAME_OVER
               ? "EXPEDITION ENDED"
-              : "EXPEDITION READY";
+              : this.state === GAME_STATE.LEVEL_SELECT
+                ? "ROUTE SELECTION"
+                : "EXPEDITION READY";
 
-      const menuOpen = this.state === GAME_STATE.MENU;
+      const menuOpen = this.isMenuState;
       document.body.classList.toggle("menu-mode", menuOpen);
       this.mainMenu.hidden = !menuOpen;
       this.updateTutorialVisibility();
@@ -7838,72 +7892,48 @@
         return;
       }
 
-      const isCrocodileTerritory = this.levels.currentIndex === 1;
-      const isPoisonousSwamp = this.levels.currentIndex === 2;
-      const isForgottenForest = this.levels.currentIndex === 3;
-      const isUltimateSurvival = this.levels.currentIndex === 4;
-      const isSpecialCompletion = isCrocodileTerritory
-        || isPoisonousSwamp
-        || isForgottenForest
-        || isUltimateSurvival;
       const overlayCopy = {
         [GAME_STATE.PAUSED]: {
-          kicker: "TAKE A BREATHER",
-          title: "Expedition <em>paused.</em>",
+          kicker: "EXPEDITION PAUSED",
+          title: "PAUSED",
           copy: "The marsh can wait. Regroup, then pick up where you left off.",
-          button: "Resume expedition",
+          button: "RESUME",
           action: null,
-          secondary: "Restart level",
+          secondary: "RESTART LEVEL",
           secondaryAction: "restart",
-          tertiary: "Return to title",
+          tertiary: "MAIN MENU",
           tertiaryAction: "menu",
-          hint: "<kbd>ENTER</kbd> TO RESUME <span>·</span> <kbd>ESC</kbd> TO CONTINUE"
+          hint: "<kbd>ENTER</kbd> TO RESUME <span>·</span> <kbd>ESC</kbd> TO RESUME"
         },
-        [GAME_STATE.LEVEL_COMPLETE]: {
-          kicker: isUltimateSurvival
-            ? "ULTIMATE SURVIVAL COMPLETE"
-            : isCrocodileTerritory
-              ? "CROCODILE TERRITORY SECURED"
-              : isPoisonousSwamp
-                ? "POISONOUS SWAMP ESCAPED"
-                : isForgottenForest
-                  ? "THE FORGOTTEN FOREST SURVIVED"
-                  : "SWAMP TRAINING",
-          title: isUltimateSurvival
-            ? "CONGRATULATIONS!"
-            : `LEVEL ${this.levels.number} <em>COMPLETED!</em>`,
-          copy: isUltimateSurvival
-            ? `YOU SURVIVED THE SWAMP! ALL 5 LEVELS COMPLETED! ${this.getFinalSummaryText()}`
-            : `${this.getFinalSummaryText()} ${isCrocodileTerritory
-              ? "You survived the crocodile territory and reached the exit."
-              : isPoisonousSwamp
-                ? "You escaped the poisonous swamp and survived its toxic hazards."
-                : isForgottenForest
-                  ? "You escaped the forgotten forest and survived its hidden traps and creatures."
-                  : "You survived the swamp and reached the exit."}`,
-          button: isUltimateSurvival
-            ? "PLAY AGAIN"
-            : isSpecialCompletion
-              ? `CONTINUE TO LEVEL ${this.levels.number + 1}`
-              : "CONTINUE",
-          action: isUltimateSurvival ? "play-again" : "next",
-          secondary: isUltimateSurvival
-            ? "MAIN MENU"
-            : isSpecialCompletion
-              ? `REPLAY LEVEL ${this.levels.number}`
-              : "Return to title",
-          secondaryAction: isUltimateSurvival || !isSpecialCompletion ? "menu" : "replay",
-          tertiary: isSpecialCompletion && !isUltimateSurvival ? "MAIN MENU" : null,
-          tertiaryAction: isSpecialCompletion && !isUltimateSurvival ? "menu" : null,
-          hint: isUltimateSurvival ? "ALL FIVE ROUTES CHARTED" : "EXPEDITION PROGRESS SAVED"
+        [GAME_STATE.LEVEL_COMPLETED]: {
+          kicker: `${this.levels.current.name.toUpperCase()} SECURED`,
+          title: `LEVEL ${this.levels.number} <em>COMPLETED!</em>`,
+          copy: `${this.levels.current.name}. ${this.getFinalSummaryText()}`,
+          button: `CONTINUE TO LEVEL ${this.levels.number + 1}`,
+          action: "next",
+          secondary: `REPLAY LEVEL ${this.levels.number}`,
+          secondaryAction: "replay",
+          tertiary: "MAIN MENU",
+          tertiaryAction: "menu",
+          hint: "EXPEDITION PROGRESS SAVED"
+        },
+        [GAME_STATE.VICTORY]: {
+          kicker: "CAMPAIGN COMPLETE",
+          title: "CONGRATULATIONS!",
+          copy: `YOU SURVIVED THE SWAMP! ALL 5 LEVELS COMPLETED! ${this.getFinalSummaryText()}`,
+          button: "PLAY AGAIN",
+          action: "play-again",
+          secondary: "MAIN MENU",
+          secondaryAction: "menu",
+          hint: "ALL FIVE ROUTES CHARTED"
         },
         [GAME_STATE.GAME_OVER]: {
-          kicker: "EXPEDITION ENDED",
-          title: "The swamp <em>prevails.</em>",
-          copy: `${this.getFinalSummaryText()} Every expedition teaches you something. Gather your gear and try again.`,
-          button: "RESTART",
+          kicker: "SURVIVAL FAILED!",
+          title: "GAME OVER",
+          copy: this.getFinalSummaryText(),
+          button: "RESTART LEVEL",
           action: null,
-          secondary: "Return to title",
+          secondary: "MAIN MENU",
           secondaryAction: "menu",
           hint: "<kbd>ENTER</kbd> TO RESTART"
         }
@@ -7913,6 +7943,9 @@
         this.overlay.classList.add("is-hidden");
         this.overlay.setAttribute("aria-hidden", "true");
         return;
+      }
+      if (!overlayCopy) {
+        throw new Error(`No screen is configured for game state: ${this.state}`);
       }
 
       this.overlay.classList.remove("is-hidden");
