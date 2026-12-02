@@ -144,6 +144,53 @@
     Object.freeze([]),
     Object.freeze([])
   ]);
+  const COLLECTIBLE_TYPE = Object.freeze({
+    HEALTH_HERB: "health-herb",
+    STAMINA_FRUIT: "stamina-fruit",
+    SURVIVAL_COIN: "survival-coin",
+    SUPPLY_BOX: "supply-box"
+  });
+  const VALID_COLLECTIBLE_TYPES = new Set(Object.values(COLLECTIBLE_TYPE));
+  const LEVEL_COLLECTIBLE_CONFIGS = Object.freeze([
+    Object.freeze([
+      Object.freeze({
+        id: "health-herb-marsh",
+        type: COLLECTIBLE_TYPE.HEALTH_HERB,
+        x: 286,
+        y: 416,
+        width: 28,
+        height: 34
+      }),
+      Object.freeze({
+        id: "stamina-fruit-marsh",
+        type: COLLECTIBLE_TYPE.STAMINA_FRUIT,
+        x: 676,
+        y: 416,
+        width: 30,
+        height: 34
+      }),
+      Object.freeze({
+        id: "survival-coin-marsh",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 603,
+        y: 414,
+        width: 24,
+        height: 30
+      }),
+      Object.freeze({
+        id: "supply-box-marsh",
+        type: COLLECTIBLE_TYPE.SUPPLY_BOX,
+        x: 777,
+        y: 414,
+        width: 30,
+        height: 34
+      })
+    ]),
+    Object.freeze([]),
+    Object.freeze([]),
+    Object.freeze([]),
+    Object.freeze([])
+  ]);
 
   class StaminaManager {
     constructor() {
@@ -424,7 +471,7 @@
           continue;
         }
 
-        if (onCollision(object, player) !== false) {
+        if (onCollision(object, player) !== false && this.objects.has(object.id)) {
           this.activeContacts.add(object.id);
         }
       }
@@ -1553,6 +1600,347 @@
     }
   }
 
+  class Collectible {
+    constructor(config) {
+      if (!VALID_COLLECTIBLE_TYPES.has(config.type)) {
+        throw new Error(`Unknown collectible type: ${config.type}`);
+      }
+
+      this.id = config.id;
+      this.type = config.type;
+      this.x = config.x;
+      this.y = config.y;
+      this.width = config.width;
+      this.height = config.height;
+      this.phase = config.phase || 0;
+      this.collected = false;
+      this.collisionObject = null;
+    }
+
+    getBounds() {
+      return {
+        x: this.x,
+        y: this.y,
+        width: this.width,
+        height: this.height
+      };
+    }
+
+    register(collisionManager) {
+      this.collisionObject = collisionManager.addObject({
+        id: this.id,
+        type: "collectible",
+        bounds: this.getBounds(),
+        onContact: (object, player, game) => game.collectCollectible(this)
+      });
+    }
+
+    draw(ctx, time) {
+      if (this.collected) {
+        return;
+      }
+
+      const centerX = this.x + this.width / 2;
+      const centerY = this.y + this.height / 2 + Math.sin(time * 2.7 + this.phase) * 2.5;
+      const rotation = Math.sin(time * 1.4 + this.phase) * 0.08;
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 18, 12, 0.32)";
+      ctx.beginPath();
+      ctx.ellipse(centerX, this.y + this.height - 1, this.width * 0.42, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.translate(centerX, centerY);
+      ctx.rotate(rotation);
+
+      if (this.type === COLLECTIBLE_TYPE.HEALTH_HERB) {
+        this.drawHealthHerb(ctx);
+      } else if (this.type === COLLECTIBLE_TYPE.STAMINA_FRUIT) {
+        this.drawStaminaFruit(ctx, time);
+      } else if (this.type === COLLECTIBLE_TYPE.SURVIVAL_COIN) {
+        this.drawCoin(ctx, time);
+      } else {
+        this.drawSupplyBox(ctx);
+      }
+      ctx.restore();
+    }
+
+    drawHealthHerb(ctx) {
+      ctx.strokeStyle = "#52794a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.quadraticCurveTo(-1, 2, 0, -12);
+      ctx.stroke();
+      ctx.fillStyle = "#6e9b55";
+      ctx.beginPath();
+      ctx.ellipse(-7, 3, 8, 4, -0.55, 0, Math.PI * 2);
+      ctx.ellipse(7, -3, 8, 4, 0.55, 0, Math.PI * 2);
+      ctx.ellipse(-5, -9, 7, 3.5, -0.55, 0, Math.PI * 2);
+      ctx.ellipse(5, -13, 6, 3.2, 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(196, 220, 142, 0.72)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-11, 5);
+      ctx.lineTo(-3, 1);
+      ctx.moveTo(3, -1);
+      ctx.lineTo(11, -5);
+      ctx.moveTo(-8, -8);
+      ctx.lineTo(-2, -11);
+      ctx.stroke();
+    }
+
+    drawStaminaFruit(ctx, time) {
+      const glow = 0.32 + (Math.sin(time * 4 + this.phase) + 1) * 0.12;
+      ctx.shadowColor = `rgba(242, 144, 82, ${glow})`;
+      ctx.shadowBlur = 10;
+      const fruitGradient = ctx.createRadialGradient(-5, -7, 1, 0, 0, 15);
+      fruitGradient.addColorStop(0, "#ffd071");
+      fruitGradient.addColorStop(0.48, "#e67b4d");
+      fruitGradient.addColorStop(1, "#9d3e42");
+      ctx.fillStyle = fruitGradient;
+      ctx.beginPath();
+      ctx.moveTo(0, -13);
+      ctx.bezierCurveTo(13, -12, 14, 3, 3, 13);
+      ctx.quadraticCurveTo(0, 16, -3, 13);
+      ctx.bezierCurveTo(-14, 3, -12, -12, 0, -13);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#5b4930";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(1, -18);
+      ctx.stroke();
+      ctx.fillStyle = "#86a05b";
+      ctx.beginPath();
+      ctx.ellipse(6, -16, 5, 2.5, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 230, 170, 0.72)";
+      ctx.beginPath();
+      ctx.ellipse(-4, -5, 2.2, 4.5, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    drawCoin(ctx, time) {
+      const pulse = 0.75 + (Math.sin(time * 3 + this.phase) + 1) * 0.12;
+      ctx.shadowColor = `rgba(247, 204, 76, ${pulse * 0.7})`;
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#9c6a27";
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#efc552";
+      ctx.beginPath();
+      ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "#fff0a1";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#8b5a20";
+      ctx.fillText("S", 0, 0.5);
+    }
+
+    drawSupplyBox(ctx) {
+      ctx.fillStyle = "#65472d";
+      ctx.fillRect(-13, -10, 26, 19);
+      ctx.fillStyle = "#8d643b";
+      ctx.fillRect(-12, -9, 24, 16);
+      ctx.fillStyle = "#a37a49";
+      ctx.fillRect(-13, -11, 26, 5);
+      ctx.strokeStyle = "#4d3827";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-12, -8, 24, 15);
+      ctx.beginPath();
+      ctx.moveTo(-5, -9);
+      ctx.lineTo(-5, 7);
+      ctx.moveTo(5, -9);
+      ctx.lineTo(5, 7);
+      ctx.stroke();
+      ctx.fillStyle = "#d1b16a";
+      ctx.fillRect(-2, -3, 4, 6);
+      ctx.strokeStyle = "rgba(221, 193, 127, 0.75)";
+      ctx.beginPath();
+      ctx.moveTo(-8, -11);
+      ctx.lineTo(-8, -8);
+      ctx.moveTo(8, -11);
+      ctx.lineTo(8, -8);
+      ctx.stroke();
+    }
+  }
+
+  class CollectibleManager {
+    constructor(collisionManager) {
+      this.collisionManager = collisionManager;
+      this.items = [];
+      this.particles = Array.from({ length: 32 }, () => ({
+        active: false,
+        x: 0,
+        y: 0,
+        velocityX: 0,
+        velocityY: 0,
+        life: 0,
+        maxLife: 0,
+        size: 0,
+        color: ""
+      }));
+      this.messages = Array.from({ length: 4 }, () => ({
+        active: false,
+        text: "",
+        x: 0,
+        y: 0,
+        life: 0,
+        maxLife: 0,
+        color: ""
+      }));
+      this.particleCursor = 0;
+      this.messageCursor = 0;
+    }
+
+    configureLevel(levelIndex) {
+      this.items.forEach((item) => this.collisionManager.removeObject(item.id));
+      this.items = (LEVEL_COLLECTIBLE_CONFIGS[levelIndex] || [])
+        .map((config) => new Collectible(config));
+      this.items.forEach((item) => item.register(this.collisionManager));
+      this.particles.forEach((particle) => {
+        particle.active = false;
+      });
+      this.messages.forEach((message) => {
+        message.active = false;
+      });
+    }
+
+    update(deltaTime) {
+      this.particles.forEach((particle) => {
+        if (!particle.active) {
+          return;
+        }
+
+        particle.x += particle.velocityX * deltaTime;
+        particle.y += particle.velocityY * deltaTime;
+        particle.velocityY += 24 * deltaTime;
+        particle.life -= deltaTime;
+        if (particle.life <= 0) {
+          particle.active = false;
+        }
+      });
+      this.messages.forEach((message) => {
+        if (!message.active) {
+          return;
+        }
+
+        message.y -= 18 * deltaTime;
+        message.life -= deltaTime;
+        if (message.life <= 0) {
+          message.active = false;
+        }
+      });
+    }
+
+    collect(item, game) {
+      if (item.collected || !this.items.includes(item)) {
+        return false;
+      }
+
+      item.collected = true;
+      this.collisionManager.removeObject(item.id);
+      const player = game.renderer.player;
+      let message;
+      let color;
+      if (item.type === COLLECTIBLE_TYPE.HEALTH_HERB) {
+        game.healPlayer(20);
+        message = "+20 HEALTH";
+        color = "#a8d47a";
+      } else if (item.type === COLLECTIBLE_TYPE.STAMINA_FRUIT) {
+        player.stamina.regenerateStamina(25);
+        message = "+25 STAMINA";
+        color = "#f4a36a";
+      } else if (item.type === COLLECTIBLE_TYPE.SURVIVAL_COIN) {
+        game.score += 10;
+        message = "+10 SCORE";
+        color = "#f5d477";
+      } else {
+        game.healPlayer(15);
+        player.stamina.regenerateStamina(15);
+        message = "SUPPLIES COLLECTED";
+        color = "#e1c18a";
+      }
+
+      this.spawnCollectionEffect(item, message, color);
+      return true;
+    }
+
+    spawnCollectionEffect(item, text, color) {
+      const centerX = item.x + item.width / 2;
+      const centerY = item.y + item.height / 2;
+      const particleCount = 8;
+      for (let index = 0; index < particleCount; index += 1) {
+        const particle = this.particles[this.particleCursor];
+        this.particleCursor = (this.particleCursor + 1) % this.particles.length;
+        const angle = (index / particleCount) * Math.PI * 2;
+        const speed = 18 + (index % 3) * 8;
+        particle.active = true;
+        particle.x = centerX;
+        particle.y = centerY;
+        particle.velocityX = Math.cos(angle) * speed;
+        particle.velocityY = Math.sin(angle) * speed - 16;
+        particle.life = 0.65;
+        particle.maxLife = 0.65;
+        particle.size = 1.5 + (index % 2);
+        particle.color = color;
+      }
+
+      const message = this.messages[this.messageCursor];
+      this.messageCursor = (this.messageCursor + 1) % this.messages.length;
+      message.active = true;
+      message.text = text;
+      message.x = centerX;
+      message.y = item.y - 5;
+      message.life = 1.25;
+      message.maxLife = 1.25;
+      message.color = color;
+    }
+
+    drawItems(ctx, time) {
+      this.items.forEach((item) => item.draw(ctx, time));
+    }
+
+    drawEffects(ctx) {
+      ctx.save();
+      this.particles.forEach((particle) => {
+        if (!particle.active) {
+          return;
+        }
+
+        ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      this.messages.forEach((message) => {
+        if (!message.active) {
+          return;
+        }
+
+        ctx.globalAlpha = Math.max(0, message.life / message.maxLife);
+        ctx.font = "bold 11px 'DM Mono', Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(16, 24, 17, 0.9)";
+        ctx.strokeText(message.text, message.x, message.y);
+        ctx.fillStyle = message.color;
+        ctx.fillText(message.text, message.x, message.y);
+      });
+      ctx.restore();
+    }
+  }
+
   class SwampRenderer {
     constructor(context) {
       this.context = context;
@@ -1674,6 +2062,9 @@
       this.drawWaterAnimations(ctx, time);
       this.drawTerrainHazards(ctx, time);
       this.drawVines(ctx, time);
+      if (game.state !== GAME_STATE.MENU) {
+        game.collectibles.drawItems(ctx, time);
+      }
       this.drawPlayer(ctx, time);
       game.enemies.forEach((enemy) => enemy.draw(ctx, time));
       ctx.drawImage(this.layers[3], 0, 0);
@@ -1683,6 +2074,9 @@
       this.drawDust(ctx, time);
       this.drawFireflies(ctx, time);
       this.drawHazardMarkers(ctx, time);
+      if (game.state !== GAME_STATE.MENU) {
+        game.collectibles.drawEffects(ctx);
+      }
       game.collisions.drawDebug(ctx, this.player);
       if (game.collisions.debugEnabled) {
         game.enemies.forEach((enemy) => enemy.drawDebug(ctx));
@@ -2859,6 +3253,7 @@
       this.levels = new LevelManager(LEVELS);
       this.renderer = new SwampRenderer(this.context);
       this.collisions = new CollisionManager();
+      this.collectibles = new CollectibleManager(this.collisions);
       this.audio = new AudioManager();
       this.state = GAME_STATE.MENU;
       this.menuView = "main";
@@ -2869,6 +3264,7 @@
       this.hazardWarningTimer = 0;
       this.enemies = [];
       this.configureEnemiesForLevel(this.levels.currentIndex);
+      this.collectibles.configureLevel(this.levels.currentIndex);
       this.lastFrameTime = 0;
 
       this.input = new InputController((action, key) => this.handleInput(action, key));
@@ -2899,6 +3295,7 @@
           this.hazardWarningMessage = "";
         }
         this.renderer.player.update(deltaTime, this.input.keysDown, true, this.collisions);
+        this.collectibles.update(deltaTime);
         this.collisions.updatePlayer(
           this.renderer.player,
           (object, player) => this.handleCollision(object, player)
@@ -3091,6 +3488,7 @@
       }
 
       this.configureEnemiesForLevel(index);
+      this.collectibles.configureLevel(index);
       this.score = 0;
       this.elapsed = 0;
       this.hazardWarningMessage = "";
@@ -3105,6 +3503,7 @@
     startNextLevel() {
       if (this.levels.advance()) {
         this.configureEnemiesForLevel(this.levels.currentIndex);
+        this.collectibles.configureLevel(this.levels.currentIndex);
         this.renderer.player.resetHealth();
         this.renderer.player.stamina.resetStamina();
         this.hazardWarningMessage = "";
@@ -3149,6 +3548,10 @@
       const enemyConfigs = LEVEL_ENEMY_CONFIGS[levelIndex] || [];
       this.enemies = enemyConfigs.map((config) => new Crocodile(config));
       this.enemies.forEach((enemy) => enemy.register(this.collisions));
+    }
+
+    collectCollectible(item) {
+      return this.collectibles.collect(item, this);
     }
 
     showWarning(message, duration = 2.4) {

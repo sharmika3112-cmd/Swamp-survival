@@ -26,6 +26,8 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Added poisonous water, deep mud, thorny brush, toxic plants, and unstable ground with distinct damage values, animated effects, pulsing warning markers, and on-entry HUD alerts.
 - Added a reusable Canvas-drawn crocodile with patrol, player detection, chase, bite animation, attack cooldown, warning indicator, and water ripples.
 - The crocodile is configured per level, uses the shared collision manager and player damage system, and shows its hitbox and detection radius in F3 debug mode.
+- Added reusable collectibles for health herbs, stamina fruit, survival coins, and supply boxes, with capped rewards, one-time pickup, floating messages, and pooled collection particles.
+- Collectible placement is configured per level; restarting a level restores collected items, and F3 shows their collision boxes.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
 - Keyboard controls reference and Escape navigation between menu panels.
@@ -79,6 +81,8 @@ To try the built-in terrain hazards, start the level and move into the marked po
 Built-in hazard damage is 10 for thorns and poisonous water, 12 for unstable ground, 14 for deep mud, and 20 for the toxic plant. Entering a hazard also shows its warning briefly near the top of the Canvas.
 
 To test the crocodile, start Level 1 and watch it patrol the left side of the trail. Move toward it to trigger its chase alert; stay close to see the bite animation and damage, or jump/run away to escape. Each bite deals 20 damage with a 1.8-second enemy cooldown, in addition to the player's existing damage cooldown. Re-enter bite range to test it. Press **F3** to view the crocodile hitbox and its detection-radius circle.
+
+To test collectibles, touch the herb near the western boulder for up to 20 health, the fruit near the deep-mud patch for up to 25 stamina, the coin near the eastern boulder for 10 score, and the supply box before the eastern log for 15 health and 15 stamina. Items disappear when collected and cannot be collected twice; restart Level 1 to restore them. Rewards are capped at 100 health or stamina. Press **F3** to see collectible collision boxes.
 
 ## Project structure
 
