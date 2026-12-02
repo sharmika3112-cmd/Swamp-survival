@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
   </head>
-  <body>
+  <body class="menu-mode">
     <main class="game-shell">
       <header class="topbar">
         <a class="brand" href="#" aria-label="Swamp Survival home">
@@ -63,5 +63,112 @@
         <span>SWAMP SURVIVAL <span class="footer-divider">—</span> FIELD LOG 001</span>
       </footer>
     </main>
+
+    <section class="main-menu" id="main-menu" aria-label="Swamp Survival main menu">
+      <div class="menu-atmosphere" aria-hidden="true">
+        <span class="menu-firefly firefly-one"></span>
+        <span class="menu-firefly firefly-two"></span>
+        <span class="menu-firefly firefly-three"></span>
+      </div>
+
+      <section class="menu-view main-menu-view" data-menu-view="main">
+        <header class="menu-header">
+          <div class="menu-brand">
+            <span class="menu-brand-mark" aria-hidden="true">S</span>
+            <span><b>SWAMP</b> SURVIVAL<small>A WILDERNESS EXPEDITION</small></span>
+          </div>
+          <span class="menu-edition"><i></i> FIELD JOURNAL <b>001</b></span>
+        </header>
+
+        <div class="menu-hero">
+          <div class="menu-copy">
+            <p class="menu-eyebrow"><span></span> AN EXPEDITION INTO THE UNKNOWN</p>
+            <h1>SWAMP<br><em>SURVIVAL</em></h1>
+            <p class="menu-subtitle">A WILDERNESS EXPEDITION</p>
+            <p class="menu-tagline">Survive the Wild. <em>Conquer the Swamp.</em></p>
+
+            <nav class="menu-navigation" aria-label="Main menu">
+              <button class="menu-button menu-button-primary" type="button" data-menu-action="start">
+                <span>START GAME</span><b aria-hidden="true">↗</b>
+              </button>
+              <button class="menu-button" type="button" data-menu-action="levels">
+                <span>LEVEL SELECT</span><b aria-hidden="true">→</b>
+              </button>
+              <button class="menu-button" type="button" data-menu-action="how-to-play">
+                <span>HOW TO PLAY</span><b aria-hidden="true">→</b>
+              </button>
+              <button class="menu-button" type="button" data-menu-action="settings">
+                <span>SETTINGS</span><b aria-hidden="true">→</b>
+              </button>
+            </nav>
+          </div>
+
+          <aside class="menu-field-note" aria-label="Expedition briefing">
+            <span class="field-note-index">FIELD NOTE <b>01</b></span>
+            <span class="field-note-line"></span>
+            <p>THE SOUTHERN<br>MARSHES</p>
+            <span class="field-note-coordinate">04° 18' N <i>·</i> 91° 42' W</span>
+            <span class="field-note-status"><i></i> EXPEDITION READY</span>
+          </aside>
+        </div>
+
+        <footer class="menu-footer">
+          <span>NO TRAIL IS SAFE. <b>STAY SHARP.</b></span>
+          <span>SWAMP SURVIVAL <i>—</i> FIELD LOG 001</span>
+        </footer>
+      </section>
+
+      <section class="menu-view menu-dialog-view" data-menu-view="levels" role="dialog" aria-modal="true" aria-labelledby="levels-title" hidden>
+        <div class="menu-dialog">
+          <button class="menu-back-button" type="button" data-menu-action="back"><span aria-hidden="true">←</span> MAIN MENU</button>
+          <p class="menu-eyebrow"><span></span> CHOOSE YOUR ROUTE</p>
+          <h2 id="levels-title">Level <em>select.</em></h2>
+          <p class="dialog-copy">Only the first trail is open. The rest of the marsh is waiting to be charted.</p>
+          <div class="level-grid" id="level-list" aria-label="Available levels"></div>
+          <p class="dialog-footnote">NEW ROUTES WILL OPEN AS YOUR EXPEDITION PROGRESSES.</p>
+        </div>
+      </section>
+
+      <section class="menu-view menu-dialog-view" data-menu-view="how-to-play" role="dialog" aria-modal="true" aria-labelledby="controls-title" hidden>
+        <div class="menu-dialog compact-dialog">
+          <button class="menu-back-button" type="button" data-menu-action="back"><span aria-hidden="true">←</span> MAIN MENU</button>
+          <p class="menu-eyebrow"><span></span> FIELD MANUAL</p>
+          <h2 id="controls-title">Know your <em>controls.</em></h2>
+          <p class="dialog-copy">Keep your footing, conserve your strength, and stay alert out there.</p>
+          <dl class="control-list">
+            <div><dt><kbd>A</kbd><span>or</span><kbd>←</kbd></dt><dd>MOVE LEFT</dd></div>
+            <div><dt><kbd>D</kbd><span>or</span><kbd>→</kbd></dt><dd>MOVE RIGHT</dd></div>
+            <div><dt><kbd>W</kbd><span>or</span><kbd>↑</kbd><span>or</span><kbd>SPACE</kbd></dt><dd>JUMP</dd></div>
+            <div><dt><kbd>SHIFT</kbd></dt><dd>RUN</dd></div>
+            <div><dt><kbd>ESC</kbd></dt><dd>PAUSE</dd></div>
+          </dl>
+          <p class="dialog-footnote">MOVEMENT CONTROLS WILL BE ACTIVE IN A FUTURE PHASE.</p>
+        </div>
+      </section>
+
+      <section class="menu-view menu-dialog-view" data-menu-view="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+        <div class="menu-dialog compact-dialog">
+          <button class="menu-back-button" type="button" data-menu-action="back"><span aria-hidden="true">←</span> MAIN MENU</button>
+          <p class="menu-eyebrow"><span></span> FIELD PREFERENCES</p>
+          <h2 id="settings-title">Expedition <em>settings.</em></h2>
+          <p class="dialog-copy">Adjust the soundscape for your journey.</p>
+          <div class="settings-list">
+            <div class="setting-row">
+              <div><strong>Sound effects</strong><span>Interface and action sounds</span></div>
+              <button class="toggle-button" id="sound-toggle" type="button" data-menu-action="toggle-sound" aria-pressed="true">ON</button>
+            </div>
+            <div class="setting-row">
+              <div><strong>Ambient music</strong><span>A quiet swamp atmosphere</span></div>
+              <button class="toggle-button" id="music-toggle" type="button" data-menu-action="toggle-music" aria-pressed="true">ON</button>
+            </div>
+            <label class="volume-row" for="volume-control">
+              <span><strong>Master volume</strong><output id="volume-value" for="volume-control">35%</output></span>
+              <input id="volume-control" type="range" min="0" max="100" value="35">
+            </label>
+          </div>
+          <p class="audio-status" id="audio-status" aria-live="polite"></p>
+        </div>
+      </section>
+    </section>
   </body>
 </html>

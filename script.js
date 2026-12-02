@@ -23,6 +23,14 @@
     constructor(levels) {
       this.levels = levels;
       this.currentIndex = 0;
+      this.unlockedLevels = new Set(
+        levels.reduce((unlocked, level, index) => {
+          if (level.available) {
+            unlocked.push(index);
+          }
+          return unlocked;
+        }, [])
+      );
     }
 
     get current() {
@@ -33,18 +41,34 @@
       return this.currentIndex + 1;
     }
 
+    isUnlocked(index) {
+      return this.unlockedLevels.has(index);
+    }
+
+    unlock(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= this.levels.length) {
+        return false;
+      }
+
+      this.unlockedLevels.add(index);
+      return true;
+    }
+
+    select(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= this.levels.length || !this.isUnlocked(index)) {
+        return false;
+      }
+
+      this.currentIndex = index;
+      return true;
+    }
+
     advance() {
       if (this.currentIndex >= this.levels.length - 1) {
         return false;
       }
 
-      const nextLevel = this.levels[this.currentIndex + 1];
-      if (!nextLevel.available) {
-        return false;
-      }
-
-      this.currentIndex += 1;
-      return true;
+      return this.select(this.currentIndex + 1);
     }
 
     reset() {
@@ -66,8 +90,10 @@
 
     handleKeyDown(event) {
       const key = event.key.toLowerCase();
-      const handledKeys = ["enter", " ", "escape", "arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d"];
-      if (handledKeys.includes(key)) {
+      const handledKeys = ["enter", " ", "escape", "arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "shift"];
+      const targetIsControl = event.target instanceof HTMLElement
+        && Boolean(event.target.closest("button, a, input, select, textarea"));
+      if (handledKeys.includes(key) && (!targetIsControl || key === "escape")) {
         event.preventDefault();
       }
 
@@ -77,9 +103,11 @@
 
       this.keysDown.add(key);
       if (key === "enter" || key === " ") {
-        this.onAction("confirm");
+        if (!targetIsControl) {
+          this.onAction("confirm");
+        }
       } else if (key === "escape") {
-        this.onAction("pause");
+        this.onAction("escape");
       }
     }
 
@@ -89,6 +117,97 @@
 
     handleBlur() {
       this.keysDown.clear();
+    }
+  }
+
+  class AudioManager {
+    constructor() {
+      this.soundEnabled = true;
+      this.musicEnabled = true;
+      this.volume = 0.35;
+      this.context = null;
+      this.masterGain = null;
+      this.musicGain = null;
+      this.available = true;
+    }
+
+    ensureContext() {
+      if (this.context) {
+        if (this.context.state === "suspended") {
+          this.context.resume();
+        }
+        return true;
+      }
+
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) {
+        this.available = false;
+        return false;
+      }
+
+      this.context = new AudioContextConstructor();
+      this.masterGain = this.context.createGain();
+      this.masterGain.gain.value = this.volume;
+      this.masterGain.connect(this.context.destination);
+      this.musicGain = this.context.createGain();
+      this.musicGain.gain.value = this.musicEnabled ? 0.12 : 0;
+      this.musicGain.connect(this.masterGain);
+      this.startAmbientLoop();
+      return true;
+    }
+
+    startAmbientLoop() {
+      [55, 82.41, 110].forEach((frequency, index) => {
+        const oscillator = this.context.createOscillator();
+        const gain = this.context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.value = [0.24, 0.13, 0.06][index];
+        oscillator.connect(gain);
+        gain.connect(this.musicGain);
+        oscillator.start();
+      });
+    }
+
+    playUiSound() {
+      if (!this.soundEnabled || !this.ensureContext()) {
+        return;
+      }
+
+      const oscillator = this.context.createOscillator();
+      const gain = this.context.createGain();
+      const now = this.context.currentTime;
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(560, now);
+      oscillator.frequency.exponentialRampToValueAtTime(390, now + 0.055);
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      oscillator.connect(gain);
+      gain.connect(this.masterGain);
+      oscillator.start(now);
+      oscillator.stop(now + 0.07);
+      oscillator.addEventListener("ended", () => {
+        oscillator.disconnect();
+        gain.disconnect();
+      }, { once: true });
+    }
+
+    setSoundEnabled(enabled) {
+      this.soundEnabled = enabled;
+    }
+
+    setMusicEnabled(enabled) {
+      this.musicEnabled = enabled;
+      if (this.ensureContext()) {
+        this.musicGain.gain.setTargetAtTime(enabled ? 0.12 : 0, this.context.currentTime, 0.08);
+      }
+    }
+
+    setVolume(volume) {
+      this.volume = Math.max(0, Math.min(1, volume));
+      if (this.ensureContext()) {
+        this.masterGain.gain.setTargetAtTime(this.volume, this.context.currentTime, 0.04);
+      }
     }
   }
 
@@ -125,6 +244,7 @@
       this.drawMudPath(ctx);
       this.drawReeds(ctx);
       this.drawTrees(ctx);
+      this.drawFog(ctx, time);
       this.drawPlayer(ctx);
       this.drawFireflies(ctx, time);
 
@@ -157,6 +277,20 @@
         ctx.beginPath();
         ctx.ellipse(x + 4, 97 - height * 0.18, 31, height * 0.45, 0, 0, Math.PI * 2);
         ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawFog(ctx, time) {
+      ctx.save();
+      for (let i = 0; i < 3; i += 1) {
+        const x = ((time * (7 + i * 2) + i * 390) % 1380) - 190;
+        const y = 235 + i * 93 + Math.sin(time * 0.18 + i) * 13;
+        const fog = ctx.createRadialGradient(x, y, 4, x, y, 205);
+        fog.addColorStop(0, "rgba(186, 197, 154, 0.07)");
+        fog.addColorStop(1, "rgba(186, 197, 154, 0)");
+        ctx.fillStyle = fog;
+        ctx.fillRect(x - 205, y - 70, 410, 140);
       }
       ctx.restore();
     }
@@ -410,11 +544,20 @@
       this.overlayHint = document.getElementById("overlay-hint");
       this.statusLabel = document.getElementById("status-label");
       this.locationLabel = document.getElementById("location-label");
-      this.primaryAction = document.getElementById("primary-action");
+      this.mainMenu = document.getElementById("main-menu");
+      this.levelList = document.getElementById("level-list");
+      this.soundToggle = document.getElementById("sound-toggle");
+      this.musicToggle = document.getElementById("music-toggle");
+      this.volumeControl = document.getElementById("volume-control");
+      this.volumeValue = document.getElementById("volume-value");
+      this.audioStatus = document.getElementById("audio-status");
 
       this.levels = new LevelManager(LEVELS);
       this.renderer = new SwampRenderer(this.context);
+      this.audio = new AudioManager();
       this.state = GAME_STATE.MENU;
+      this.menuView = "main";
+      this.menuHistory = [];
       this.health = 100;
       this.stamina = 100;
       this.score = 0;
@@ -422,14 +565,18 @@
       this.lastFrameTime = 0;
 
       this.input = new InputController((action) => this.handleInput(action));
-      this.primaryAction.addEventListener("click", () => this.handlePrimaryAction());
+      this.mainMenu.addEventListener("click", (event) => this.handleMenuClick(event));
+      this.mainMenu.addEventListener("input", (event) => this.handleMenuInput(event));
       this.overlayActions.addEventListener("click", (event) => {
         const button = event.target.closest("[data-action]");
         if (button) {
+          this.audio.playUiSound();
           this.handleNamedAction(button.dataset.action);
         }
       });
 
+      this.renderLevelOptions();
+      this.updateSettingsInterface();
       this.updateInterface();
       requestAnimationFrame((time) => this.gameLoop(time));
     }
@@ -448,20 +595,124 @@
 
     handleInput(action) {
       if (action === "confirm") {
-        if (this.state === GAME_STATE.MENU || this.state === GAME_STATE.PAUSED) {
+        if (this.state === GAME_STATE.MENU && this.menuView === "main") {
+          this.startLevel(0);
+        } else if (this.state === GAME_STATE.PAUSED) {
           this.startOrResume();
         } else if (this.state === GAME_STATE.GAME_OVER) {
           this.restart();
         }
       }
 
-      if (action === "pause") {
+      if (action === "escape") {
         if (this.state === GAME_STATE.PLAYING) {
           this.setState(GAME_STATE.PAUSED);
         } else if (this.state === GAME_STATE.PAUSED) {
           this.setState(GAME_STATE.PLAYING);
+        } else if (this.state === GAME_STATE.MENU && this.menuView !== "main") {
+          this.backToPreviousMenu();
         }
       }
+    }
+
+    handleMenuClick(event) {
+      const button = event.target.closest("button");
+      if (button) {
+        this.audio.playUiSound();
+      }
+
+      const actionButton = event.target.closest("[data-menu-action]");
+      if (actionButton) {
+        event.preventDefault();
+        const action = actionButton.dataset.menuAction;
+        if (action === "start") {
+          this.startLevel(0);
+        } else if (action === "levels" || action === "how-to-play" || action === "settings") {
+          this.navigateMenu(action);
+        } else if (action === "back") {
+          this.backToPreviousMenu();
+        } else if (action === "toggle-sound") {
+          this.audio.setSoundEnabled(!this.audio.soundEnabled);
+          this.updateSettingsInterface();
+        } else if (action === "toggle-music") {
+          this.audio.setMusicEnabled(!this.audio.musicEnabled);
+          this.updateSettingsInterface();
+        }
+        return;
+      }
+
+      const levelButton = event.target.closest("[data-level-index]");
+      if (levelButton && !levelButton.disabled) {
+        this.startLevel(Number(levelButton.dataset.levelIndex));
+      }
+    }
+
+    handleMenuInput(event) {
+      if (event.target === this.volumeControl) {
+        this.audio.setVolume(Number(this.volumeControl.value) / 100);
+        this.updateSettingsInterface();
+      }
+    }
+
+    navigateMenu(view) {
+      this.menuHistory.push(this.menuView);
+      this.menuView = view;
+      this.updateMenuView();
+    }
+
+    backToPreviousMenu() {
+      this.menuView = this.menuHistory.pop() || "main";
+      this.updateMenuView();
+    }
+
+    updateMenuView() {
+      this.mainMenu.querySelectorAll("[data-menu-view]").forEach((view) => {
+        view.hidden = view.dataset.menuView !== this.menuView;
+      });
+
+      if (this.menuView === "levels") {
+        this.renderLevelOptions();
+      } else if (this.menuView === "settings") {
+        this.updateSettingsInterface();
+      }
+    }
+
+    renderLevelOptions() {
+      this.levelList.replaceChildren();
+      this.levels.levels.forEach((level, index) => {
+        const unlocked = this.levels.isUnlocked(index);
+        const card = document.createElement("button");
+        card.className = `level-card${unlocked ? "" : " is-locked"}`;
+        card.type = "button";
+        card.dataset.levelIndex = String(index);
+        card.disabled = !unlocked;
+        card.setAttribute("aria-label", `Level ${index + 1}: ${level.name}${unlocked ? ", unlocked" : ", locked"}`);
+
+        const number = document.createElement("span");
+        number.className = "level-number";
+        number.textContent = `0${index + 1}`;
+        const name = document.createElement("span");
+        name.className = "level-name";
+        name.textContent = level.name;
+        const status = document.createElement("span");
+        status.className = "level-status";
+        status.textContent = unlocked ? "UNLOCKED" : "LOCKED";
+        card.append(number, name, status);
+        this.levelList.append(card);
+      });
+    }
+
+    updateSettingsInterface() {
+      this.soundToggle.setAttribute("aria-pressed", String(this.audio.soundEnabled));
+      this.soundToggle.textContent = this.audio.soundEnabled ? "ON" : "OFF";
+      this.musicToggle.setAttribute("aria-pressed", String(this.audio.musicEnabled));
+      this.musicToggle.textContent = this.audio.musicEnabled ? "ON" : "OFF";
+      this.volumeControl.value = String(Math.round(this.audio.volume * 100));
+      this.volumeValue.value = `${this.volumeControl.value}%`;
+      this.volumeValue.textContent = `${this.volumeControl.value}%`;
+      this.audioStatus.textContent = this.audio.available
+        ? ""
+        : "Web Audio is unavailable in this browser.";
     }
 
     handlePrimaryAction() {
@@ -478,6 +729,8 @@
       if (action === "resume") {
         this.startOrResume();
       } else if (action === "menu") {
+        this.menuView = "main";
+        this.menuHistory = [];
         this.setState(GAME_STATE.MENU);
       } else if (action === "restart") {
         this.restart();
@@ -487,6 +740,24 @@
     }
 
     startOrResume() {
+      if (this.state === GAME_STATE.MENU) {
+        this.startLevel(0);
+        return;
+      }
+      this.setState(GAME_STATE.PLAYING);
+    }
+
+    startLevel(index) {
+      if (!this.levels.select(index)) {
+        return;
+      }
+
+      this.health = 100;
+      this.stamina = 100;
+      this.score = 0;
+      this.elapsed = 0;
+      this.menuHistory = [];
+      this.audio.ensureContext();
       this.setState(GAME_STATE.PLAYING);
     }
 
@@ -500,11 +771,7 @@
 
     restart() {
       this.levels.reset();
-      this.health = 100;
-      this.stamina = 100;
-      this.score = 0;
-      this.elapsed = 0;
-      this.setState(GAME_STATE.PLAYING);
+      this.startLevel(0);
     }
 
     completeLevel() {
@@ -536,15 +803,18 @@
               ? "EXPEDITION ENDED"
               : "EXPEDITION READY";
 
+      const menuOpen = this.state === GAME_STATE.MENU;
+      document.body.classList.toggle("menu-mode", menuOpen);
+      this.mainMenu.hidden = !menuOpen;
+
+      if (menuOpen) {
+        this.overlay.classList.add("is-hidden");
+        this.overlay.setAttribute("aria-hidden", "true");
+        this.updateMenuView();
+        return;
+      }
+
       const overlayCopy = {
-        [GAME_STATE.MENU]: {
-          kicker: "A NEW EXPEDITION",
-          title: "The wilds <em>await.</em>",
-          copy: "Find your way through the marsh. Keep your strength, watch the water, and make it to the other side.",
-          button: "Begin expedition",
-          action: null,
-          hint: "<kbd>ENTER</kbd> TO BEGIN <span>·</span> <kbd>ESC</kbd> TO PAUSE"
-        },
         [GAME_STATE.PAUSED]: {
           kicker: "TAKE A BREATHER",
           title: "Expedition <em>paused.</em>",
@@ -591,14 +861,18 @@
       this.overlayHint.innerHTML = overlayCopy.hint;
       this.overlayActions.replaceChildren();
 
-      const primaryButton = this.primaryAction.cloneNode(true);
-      primaryButton.textContent = "";
+      const primaryButton = document.createElement("button");
+      primaryButton.className = "primary-button";
+      primaryButton.type = "button";
       primaryButton.append(document.createTextNode(overlayCopy.button));
       const arrow = document.createElement("span");
       arrow.setAttribute("aria-hidden", "true");
       arrow.textContent = "→";
       primaryButton.append(arrow);
-      primaryButton.addEventListener("click", () => this.handlePrimaryAction());
+      primaryButton.addEventListener("click", () => {
+        this.audio.playUiSound();
+        this.handlePrimaryAction();
+      });
       this.overlayActions.append(primaryButton);
 
       if (overlayCopy.secondary) {
