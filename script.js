@@ -118,6 +118,32 @@
     DEEP_MUD_HAZARD,
     TOXIC_PLANT_HAZARD
   ] = TERRAIN_HAZARDS;
+  const CROCODILE_STATE = Object.freeze({
+    PATROL: "PATROL",
+    CHASE: "CHASE",
+    ATTACK: "ATTACK"
+  });
+  const LEVEL_ENEMY_CONFIGS = Object.freeze([
+    Object.freeze([
+      Object.freeze({
+        id: "crocodile-southern-marshes",
+        x: 128,
+        y: 382,
+        patrolMin: 128,
+        patrolMax: 205,
+        patrolSpeed: 28,
+        chaseSpeed: 68,
+        detectionRadius: 215,
+        loseRadius: 340,
+        attackRange: 54,
+        damage: 20
+      })
+    ]),
+    Object.freeze([]),
+    Object.freeze([]),
+    Object.freeze([]),
+    Object.freeze([])
+  ]);
 
   class StaminaManager {
     constructor() {
@@ -310,6 +336,11 @@
       this.activeContacts.clear();
     }
 
+    isPlayerColliding(player, objectId) {
+      const object = this.objects.get(objectId);
+      return Boolean(object && CollisionManager.intersects(player.getBounds(), object.bounds));
+    }
+
     movePlayer(player, axis, distance) {
       if ((axis !== "x" && axis !== "y") || !Number.isFinite(distance)) {
         throw new TypeError("Player collision movement requires an x/y axis and finite distance.");
@@ -381,6 +412,10 @@
       const playerBounds = player.getBounds();
       for (let index = this.interactiveObjects.length - 1; index >= 0; index -= 1) {
         const object = this.interactiveObjects[index];
+        if (object.type === "enemy") {
+          this.activeContacts.delete(object.id);
+          continue;
+        }
         if (!CollisionManager.intersects(playerBounds, object.bounds)) {
           this.activeContacts.delete(object.id);
           continue;
@@ -1168,6 +1203,356 @@
     }
   }
 
+  class Crocodile {
+    constructor(config) {
+      this.id = config.id;
+      this.x = config.x;
+      this.y = config.y;
+      this.width = 96;
+      this.height = 50;
+      this.patrolMin = config.patrolMin;
+      this.patrolMax = config.patrolMax;
+      this.patrolSpeed = config.patrolSpeed;
+      this.chaseSpeed = config.chaseSpeed;
+      this.detectionRadius = config.detectionRadius;
+      this.loseRadius = config.loseRadius;
+      this.attackRange = config.attackRange;
+      this.damage = config.damage;
+      this.state = CROCODILE_STATE.PATROL;
+      this.direction = 1;
+      this.isMoving = false;
+      this.animationTime = 0;
+      this.attackCooldownRemaining = 0;
+      this.biteDuration = 0.46;
+      this.biteTimer = 0;
+      this.biteConnected = false;
+      this.attackEffectTimer = 0;
+      this.collisionObject = null;
+    }
+
+    getBoundsAt(x) {
+      return { x: x + 12, y: this.y + 17, width: 72, height: 25 };
+    }
+
+    getBounds() {
+      return this.getBoundsAt(this.x);
+    }
+
+    register(collisionManager) {
+      this.collisionObject = collisionManager.addObject({
+        id: this.id,
+        type: "enemy",
+        damage: this.damage,
+        bounds: this.getBounds()
+      });
+    }
+
+    update(deltaTime, player, collisionManager, game) {
+      if (deltaTime <= 0) {
+        return;
+      }
+
+      this.animationTime += deltaTime;
+      this.attackCooldownRemaining = Math.max(0, this.attackCooldownRemaining - deltaTime);
+      this.attackEffectTimer = Math.max(0, this.attackEffectTimer - deltaTime);
+
+      const playerBounds = player.getBounds();
+      const playerCenterX = playerBounds.x + playerBounds.width / 2;
+      const playerCenterY = playerBounds.y + playerBounds.height / 2;
+      const crocodileBounds = this.getBounds();
+      const crocodileCenterX = crocodileBounds.x + crocodileBounds.width / 2;
+      const crocodileCenterY = crocodileBounds.y + crocodileBounds.height / 2;
+      const horizontalDistance = Math.abs(playerCenterX - crocodileCenterX);
+      const verticalDistance = Math.abs(playerCenterY - crocodileCenterY);
+      const playerIsNear = verticalDistance <= 150;
+
+      if (this.state === CROCODILE_STATE.PATROL
+        && playerIsNear
+        && horizontalDistance <= this.detectionRadius) {
+        this.state = CROCODILE_STATE.CHASE;
+        game.showWarning("CROCODILE ALERT! IT'S CHASING YOU");
+      } else if (this.state === CROCODILE_STATE.CHASE
+        && (!playerIsNear || horizontalDistance > this.loseRadius)) {
+        this.state = CROCODILE_STATE.PATROL;
+        this.direction = this.x < (this.patrolMin + this.patrolMax) / 2 ? 1 : -1;
+        this.biteTimer = 0;
+      }
+
+      this.isMoving = false;
+      if (this.state === CROCODILE_STATE.PATROL) {
+        this.updatePatrol(deltaTime, collisionManager);
+      } else {
+        this.direction = playerCenterX < crocodileCenterX ? -1 : 1;
+        const touchingPlayer = collisionManager.isPlayerColliding(player, this.id);
+        if (this.state === CROCODILE_STATE.ATTACK
+          && (!touchingPlayer || horizontalDistance > this.attackRange + 12)) {
+          this.state = CROCODILE_STATE.CHASE;
+          this.biteTimer = 0;
+        }
+
+        if (this.state === CROCODILE_STATE.CHASE
+          && horizontalDistance <= this.attackRange
+          && touchingPlayer) {
+          this.state = CROCODILE_STATE.ATTACK;
+        }
+
+        if (this.state === CROCODILE_STATE.ATTACK) {
+          this.updateAttack(deltaTime, player, collisionManager, game);
+        } else {
+          const targetX = playerCenterX - this.width / 2;
+          this.isMoving = this.moveToward(
+            targetX,
+            this.chaseSpeed * deltaTime,
+            collisionManager
+          );
+        }
+      }
+
+      this.syncCollisionBounds();
+    }
+
+    updatePatrol(deltaTime, collisionManager) {
+      const targetX = this.direction > 0 ? this.patrolMax : this.patrolMin;
+      if (Math.abs(targetX - this.x) < 1) {
+        this.x = targetX;
+        this.direction *= -1;
+        return;
+      }
+
+      this.isMoving = this.moveToward(targetX, this.patrolSpeed * deltaTime, collisionManager);
+      if (Math.abs(targetX - this.x) < 1) {
+        this.x = targetX;
+        this.direction *= -1;
+      }
+    }
+
+    moveToward(targetX, distance, collisionManager) {
+      const difference = targetX - this.x;
+      if (Math.abs(difference) < 0.1 || distance <= 0) {
+        return false;
+      }
+
+      const direction = Math.sign(difference);
+      const nextX = this.x + direction * Math.min(Math.abs(difference), distance);
+      const nextBounds = this.getBoundsAt(nextX);
+      const blocked = collisionManager.solidObjects.some((obstacle) => (
+        CollisionManager.intersects(nextBounds, obstacle.bounds)
+      ));
+      if (blocked) {
+        if (this.state === CROCODILE_STATE.PATROL) {
+          this.direction *= -1;
+        }
+        return false;
+      }
+
+      this.x = nextX;
+      this.direction = direction;
+      return true;
+    }
+
+    updateAttack(deltaTime, player, collisionManager, game) {
+      if (this.biteTimer <= 0 && this.attackCooldownRemaining <= 0) {
+        this.biteTimer = this.biteDuration;
+        this.biteConnected = false;
+      }
+      if (this.biteTimer <= 0) {
+        return;
+      }
+
+      this.biteTimer = Math.max(0, this.biteTimer - deltaTime);
+      const biteProgress = 1 - this.biteTimer / this.biteDuration;
+      if (!this.biteConnected && biteProgress >= 0.55) {
+        this.biteConnected = true;
+        this.attackCooldownRemaining = 1.8;
+        this.attackEffectTimer = 0.34;
+        if (collisionManager.isPlayerColliding(player, this.id)
+          && game.takePlayerDamage(this.damage)) {
+          game.showWarning("CROCODILE BITE! RUN!");
+        }
+      }
+    }
+
+    syncCollisionBounds() {
+      if (this.collisionObject) {
+        this.collisionObject.bounds = this.getBounds();
+      }
+    }
+
+    draw(ctx, time) {
+      const centerX = this.x + this.width / 2;
+      const footY = this.y + this.height;
+      const gait = this.isMoving ? Math.sin(this.animationTime * 10) * 3 : 0;
+      const tailSway = Math.sin(time * 2.4 + this.x * 0.01) * (this.isMoving ? 3.2 : 1.4);
+      const biteProgress = this.biteTimer > 0
+        ? 1 - this.biteTimer / this.biteDuration
+        : this.attackEffectTimer > 0
+          ? 0.42
+          : 0;
+      const jawOpen = Math.sin(Math.min(1, biteProgress) * Math.PI) * 7;
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 20, 15, 0.34)";
+      ctx.beginPath();
+      ctx.ellipse(centerX, footY - 2, 45, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (this.isMoving) {
+        const ripple = 0.65 + (Math.sin(time * 5) + 1) * 0.12;
+        ctx.strokeStyle = `rgba(174, 193, 148, ${ripple * 0.42})`;
+        ctx.lineWidth = 1.5;
+        [-25, 22].forEach((offset, index) => {
+          ctx.beginPath();
+          ctx.ellipse(
+            centerX + offset,
+            footY - 1,
+            12 + Math.sin(time * 4 + index) * 3,
+            3,
+            0,
+            0.15,
+            Math.PI - 0.15
+          );
+          ctx.stroke();
+        });
+      }
+
+      ctx.translate(centerX, footY);
+      ctx.scale(this.direction, 1);
+      ctx.fillStyle = "#263b2b";
+      ctx.beginPath();
+      ctx.moveTo(-27, -20);
+      ctx.quadraticCurveTo(-47, -22 + tailSway, -63, -8 + tailSway);
+      ctx.quadraticCurveTo(-52, -5, -34, -12);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#425b37";
+      ctx.beginPath();
+      ctx.ellipse(-3, -19, 37, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#71804b";
+      ctx.beginPath();
+      ctx.ellipse(-1, -12, 25, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#30482f";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      [-23, 18].forEach((legX, index) => {
+        const swing = index === 0 ? gait : -gait;
+        ctx.beginPath();
+        ctx.moveTo(legX, -16);
+        ctx.lineTo(legX + swing, -5);
+        ctx.lineTo(legX + swing + 7, -3);
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = "#344b31";
+      for (let index = 0; index < 6; index += 1) {
+        const ridgeX = -25 + index * 10;
+        ctx.beginPath();
+        ctx.moveTo(ridgeX - 4, -28 + Math.abs(ridgeX) * 0.08);
+        ctx.lineTo(ridgeX, -35 + Math.abs(ridgeX) * 0.08);
+        ctx.lineTo(ridgeX + 5, -27 + Math.abs(ridgeX) * 0.08);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#4d653b";
+      ctx.beginPath();
+      ctx.moveTo(9, -28);
+      ctx.quadraticCurveTo(25, -36, 45, -29);
+      ctx.lineTo(55, -23);
+      ctx.quadraticCurveTo(56, -18, 46, -17);
+      ctx.lineTo(15, -18);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#18271e";
+      ctx.beginPath();
+      ctx.moveTo(16, -20);
+      ctx.lineTo(54, -22);
+      ctx.lineTo(49, -16 + jawOpen);
+      ctx.lineTo(18, -16 + jawOpen);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#697c46";
+      ctx.beginPath();
+      ctx.moveTo(17, -16 + jawOpen);
+      ctx.lineTo(51, -16 + jawOpen);
+      ctx.lineTo(45, -10 + jawOpen);
+      ctx.lineTo(21, -11 + jawOpen);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#d6d1a2";
+      for (let index = 0; index < 4; index += 1) {
+        const toothX = 28 + index * 6;
+        ctx.beginPath();
+        ctx.moveTo(toothX, -19);
+        ctx.lineTo(toothX + 2.5, -19);
+        ctx.lineTo(toothX + 1.2, -15 + jawOpen * 0.25);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "#dfc86d";
+      ctx.beginPath();
+      ctx.arc(31, -30, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#101a15";
+      ctx.beginPath();
+      ctx.ellipse(32, -30, 1.3, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#d6bb61";
+      ctx.beginPath();
+      ctx.arc(50, -23, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (this.attackEffectTimer > 0) {
+        ctx.strokeStyle = `rgba(206, 218, 159, ${this.attackEffectTimer * 1.8})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(47, -18, 10 + (0.34 - this.attackEffectTimer) * 32, -0.75, 0.65);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (this.state === CROCODILE_STATE.CHASE || this.state === CROCODILE_STATE.ATTACK) {
+        const markerY = this.y + 4 + Math.sin(time * 5) * 2;
+        ctx.save();
+        ctx.fillStyle = "rgba(51, 35, 18, 0.92)";
+        ctx.strokeStyle = "#e0bd62";
+        ctx.beginPath();
+        ctx.arc(centerX, markerY, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = "bold 11px 'DM Mono', Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe28a";
+        ctx.fillText("!", centerX, markerY + 4);
+        ctx.restore();
+      }
+    }
+
+    drawDebug(ctx) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(240, 181, 91, 0.75)";
+      ctx.fillStyle = "rgba(240, 181, 91, 0.06)";
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.arc(
+        this.x + this.width / 2,
+        this.y + this.height / 2,
+        this.detectionRadius,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   class SwampRenderer {
     constructor(context) {
       this.context = context;
@@ -1290,6 +1675,7 @@
       this.drawTerrainHazards(ctx, time);
       this.drawVines(ctx, time);
       this.drawPlayer(ctx, time);
+      game.enemies.forEach((enemy) => enemy.draw(ctx, time));
       ctx.drawImage(this.layers[3], 0, 0);
       this.drawSwayingGrass(ctx, time);
       this.drawAtmosphericLighting(ctx, time);
@@ -1298,6 +1684,9 @@
       this.drawFireflies(ctx, time);
       this.drawHazardMarkers(ctx, time);
       game.collisions.drawDebug(ctx, this.player);
+      if (game.collisions.debugEnabled) {
+        game.enemies.forEach((enemy) => enemy.drawDebug(ctx));
+      }
 
       if (game.state !== GAME_STATE.MENU) {
         this.drawHud(ctx, game, time);
@@ -2478,6 +2867,8 @@
       this.elapsed = 0;
       this.hazardWarningMessage = "";
       this.hazardWarningTimer = 0;
+      this.enemies = [];
+      this.configureEnemiesForLevel(this.levels.currentIndex);
       this.lastFrameTime = 0;
 
       this.input = new InputController((action, key) => this.handleInput(action, key));
@@ -2512,6 +2903,9 @@
           this.renderer.player,
           (object, player) => this.handleCollision(object, player)
         );
+        this.enemies.forEach((enemy) => {
+          enemy.update(deltaTime, this.renderer.player, this.collisions, this);
+        });
       } else if (this.state === GAME_STATE.MENU) {
         this.renderer.player.update(deltaTime, EMPTY_KEYS, false);
       }
@@ -2696,6 +3090,7 @@
         return;
       }
 
+      this.configureEnemiesForLevel(index);
       this.score = 0;
       this.elapsed = 0;
       this.hazardWarningMessage = "";
@@ -2709,6 +3104,7 @@
 
     startNextLevel() {
       if (this.levels.advance()) {
+        this.configureEnemiesForLevel(this.levels.currentIndex);
         this.renderer.player.resetHealth();
         this.renderer.player.stamina.resetStamina();
         this.hazardWarningMessage = "";
@@ -2745,14 +3141,34 @@
       return damageApplied;
     }
 
+    configureEnemiesForLevel(levelIndex) {
+      if (this.enemies) {
+        this.enemies.forEach((enemy) => this.collisions.removeObject(enemy.id));
+      }
+
+      const enemyConfigs = LEVEL_ENEMY_CONFIGS[levelIndex] || [];
+      this.enemies = enemyConfigs.map((config) => new Crocodile(config));
+      this.enemies.forEach((enemy) => enemy.register(this.collisions));
+    }
+
+    showWarning(message, duration = 2.4) {
+      if (typeof message !== "string" || message.trim() === "") {
+        throw new TypeError("A warning message must be a non-empty string.");
+      }
+      if (!Number.isFinite(duration) || duration <= 0) {
+        throw new RangeError("A warning duration must be a positive number.");
+      }
+
+      this.hazardWarningMessage = message;
+      this.hazardWarningTimer = duration;
+    }
+
     handleCollision(object, player) {
       if (object.type === "normalHazard"
-        || object.type === "strongHazard"
-        || object.type === "enemy") {
+        || object.type === "strongHazard") {
         const damageApplied = this.takePlayerDamage(object.damage);
         if (damageApplied && object.warning) {
-          this.hazardWarningMessage = object.warning;
-          this.hazardWarningTimer = 2.4;
+          this.showWarning(object.warning);
         }
         return damageApplied;
       }
