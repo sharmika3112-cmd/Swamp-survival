@@ -15,6 +15,92 @@
   const PLAYER_FRAME_RATES = Object.freeze({ IDLE: 4, WALK: 10, RUN: 16, JUMP: 12 });
   const PLAYER_FRAME_COUNTS = Object.freeze({ IDLE: 2, WALK: 8, RUN: 8, JUMP: 5 });
 
+  class StaminaManager {
+    constructor() {
+      this.maxStamina = 100;
+      this.currentStamina = this.maxStamina;
+      this.displayStamina = this.maxStamina;
+      this.staminaConsumption = Object.freeze({ walking: 1, running: 15, jumping: 8 });
+      this.staminaRegeneration = 12;
+      this.runRecoveryThreshold = 20;
+      this.lowStaminaThreshold = 25;
+      this.runLocked = false;
+    }
+
+    get canRun() {
+      return this.currentStamina > 0 && !this.runLocked;
+    }
+
+    get canJump() {
+      return this.currentStamina >= this.staminaConsumption.jumping;
+    }
+
+    get warningMessage() {
+      if (this.currentStamina <= 0) {
+        return "EXHAUSTED! REST TO RECOVER";
+      }
+      return this.currentStamina < this.lowStaminaThreshold ? "LOW STAMINA!" : "";
+    }
+
+    consumeStamina(amount) {
+      if (!Number.isFinite(amount) || amount < 0) {
+        throw new RangeError("Stamina consumption must be a non-negative number.");
+      }
+
+      const previousStamina = this.currentStamina;
+      this.currentStamina = Math.max(0, this.currentStamina - amount);
+      if (this.currentStamina === 0) {
+        this.runLocked = true;
+      }
+      return previousStamina - this.currentStamina;
+    }
+
+    regenerateStamina(amount) {
+      if (!Number.isFinite(amount) || amount < 0) {
+        throw new RangeError("Stamina regeneration must be a non-negative number.");
+      }
+
+      const previousStamina = this.currentStamina;
+      this.currentStamina = Math.min(this.maxStamina, this.currentStamina + amount);
+      if (this.runLocked && this.currentStamina >= this.runRecoveryThreshold) {
+        this.runLocked = false;
+      }
+      return this.currentStamina - previousStamina;
+    }
+
+    updateStamina(moving, running, jumping, deltaTime) {
+      if (deltaTime <= 0) {
+        return;
+      }
+
+      if (moving) {
+        const rate = running
+          ? this.staminaConsumption.running
+          : this.staminaConsumption.walking;
+        this.consumeStamina(rate * deltaTime);
+      } else if (!jumping) {
+        this.regenerateStamina(this.staminaRegeneration * deltaTime);
+      }
+
+      const smoothing = Math.min(1, deltaTime * 10);
+      this.displayStamina += (this.currentStamina - this.displayStamina) * smoothing;
+    }
+
+    resetStamina() {
+      this.currentStamina = this.maxStamina;
+      this.displayStamina = this.maxStamina;
+      this.runLocked = false;
+    }
+
+    canPlayerRun() {
+      return this.canRun;
+    }
+
+    canPlayerJump() {
+      return this.canJump;
+    }
+  }
+
   const LEVELS = Object.freeze([
     { name: "Southern Marshes", available: true },
     { name: "Sunken Causeway", available: false },
@@ -235,6 +321,7 @@
       this.runMultiplier = 1.7;
       this.gravity = 1350;
       this.jumpForce = 500;
+      this.stamina = new StaminaManager();
       this.x = x;
       this.y = y;
       this.groundY = y + this.height;
@@ -270,7 +357,9 @@
       const movingLeft = keysDown.has("a") || keysDown.has("arrowleft");
       const movingRight = keysDown.has("d") || keysDown.has("arrowright");
       const horizontalInput = Number(movingRight) - Number(movingLeft);
-      const running = horizontalInput !== 0 && keysDown.has("shift");
+      const running = horizontalInput !== 0
+        && keysDown.has("shift")
+        && this.stamina.canPlayerRun();
       const movementSpeed = this.speed * (running ? this.runMultiplier : 1);
       const previousX = this.x;
 
@@ -283,6 +372,7 @@
       }
 
       const moved = this.x !== previousX;
+      const runningNow = moved && running;
       this.horizontalVelocity = moved ? horizontalInput * movementSpeed : 0;
 
       if (!this.grounded) {
@@ -296,8 +386,10 @@
         }
       }
 
+      this.stamina.updateStamina(moved, runningNow, !this.grounded, deltaTime);
+
       if (this.grounded) {
-        this.setAnimation(moved ? (running ? "RUN" : "WALK") : "IDLE");
+        this.setAnimation(moved ? (runningNow ? "RUN" : "WALK") : "IDLE");
       } else if (this.currentAnimation !== "JUMP") {
         this.setAnimation("JUMP");
       }
@@ -314,10 +406,11 @@
     }
 
     jump() {
-      if (!this.grounded) {
+      if (!this.grounded || !this.stamina.canPlayerJump()) {
         return false;
       }
 
+      this.stamina.consumeStamina(this.stamina.staminaConsumption.jumping);
       this.verticalVelocity = -this.jumpForce;
       this.grounded = false;
       this.setAnimation("JUMP");
@@ -640,6 +733,7 @@
       this.transitionFromStride = 0;
       this.transitionFromArmSwing = 0;
       this.transitionFromLean = 0;
+      this.stamina.resetStamina();
     }
 
     getBounds() {
@@ -766,7 +860,7 @@
       this.drawFireflies(ctx, time);
 
       if (game.state !== GAME_STATE.MENU) {
-        this.drawHud(ctx, game);
+        this.drawHud(ctx, game, time);
       }
     }
 
@@ -1437,15 +1531,16 @@
       });
     }
 
-    drawHud(ctx, game) {
+    drawHud(ctx, game, time) {
       ctx.save();
       ctx.fillStyle = "rgba(12, 20, 15, 0.76)";
-      ctx.fillRect(18, 16, 321, 54);
+      ctx.fillRect(18, 16, 376, 54);
       ctx.strokeStyle = "rgba(221, 231, 202, 0.17)";
-      ctx.strokeRect(18.5, 16.5, 320, 53);
+      ctx.strokeRect(18.5, 16.5, 375, 53);
 
       this.drawBar(ctx, 32, 37, "HEALTH", game.health, "#bb7665");
-      this.drawBar(ctx, 157, 37, "STAMINA", game.stamina, "#b0c079");
+      const stamina = game.renderer.player.stamina;
+      this.drawStaminaBar(ctx, 157, 37, stamina, time);
 
       ctx.fillStyle = "rgba(12, 20, 15, 0.76)";
       ctx.fillRect(781, 16, 201, 54);
@@ -1465,6 +1560,70 @@
       ctx.font = "9px 'DM Mono', Consolas, monospace";
       ctx.fillStyle = "#a9b49f";
       ctx.fillText(`LEVEL  ${String(game.levels.number).padStart(2, "0")} / 05`, 31, 101);
+      this.drawStaminaWarning(ctx, stamina, time);
+      ctx.restore();
+    }
+
+    drawStaminaBar(ctx, x, y, stamina, time) {
+      const percentage = stamina.displayStamina / stamina.maxStamina;
+      const color = stamina.currentStamina < stamina.lowStaminaThreshold
+        ? "#d87563"
+        : stamina.currentStamina < 60
+          ? "#d5bd68"
+          : "#a9c77a";
+      const pulse = stamina.currentStamina < stamina.lowStaminaThreshold
+        ? 0.82 + (Math.sin(time * 5.5) + 1) * 0.09
+        : 1;
+
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x + 5, y - 8);
+      ctx.lineTo(x + 1, y - 1);
+      ctx.lineTo(x + 5, y - 1);
+      ctx.lineTo(x + 3, y + 5);
+      ctx.lineTo(x + 10, y - 4);
+      ctx.lineTo(x + 6, y - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.font = "9px 'DM Mono', Consolas, monospace";
+      ctx.fillStyle = "#a9b49f";
+      ctx.fillText("STAMINA", x + 13, y);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#e0e5d6";
+      ctx.fillText(
+        `${Math.round(stamina.currentStamina)}/${stamina.maxStamina}  ${Math.round(stamina.currentStamina / stamina.maxStamina * 100)}%`,
+        x + 216,
+        y
+      );
+      ctx.textAlign = "left";
+      ctx.fillStyle = "rgba(225, 232, 213, 0.16)";
+      ctx.fillRect(x, y + 8, 216, 6);
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y + 8, 216 * Math.max(0, Math.min(1, percentage)), 6);
+      ctx.restore();
+    }
+
+    drawStaminaWarning(ctx, stamina, time) {
+      const message = stamina.warningMessage;
+      if (!message) {
+        return;
+      }
+
+      const exhausted = stamina.currentStamina === 0;
+      const pulse = 0.84 + (Math.sin(time * 4.5) + 1) * 0.08;
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = exhausted ? "rgba(48, 23, 19, 0.88)" : "rgba(48, 39, 20, 0.84)";
+      ctx.strokeStyle = exhausted ? "rgba(216, 117, 99, 0.75)" : "rgba(213, 189, 104, 0.68)";
+      ctx.fillRect(367, 82, 266, 28);
+      ctx.strokeRect(367.5, 82.5, 265, 27);
+      ctx.font = "10px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = exhausted ? "#ef9a83" : "#e4d07f";
+      ctx.fillText(message, 500, 100);
       ctx.restore();
     }
 
@@ -1514,7 +1673,6 @@
       this.menuView = "main";
       this.menuHistory = [];
       this.health = 100;
-      this.stamina = 100;
       this.score = 0;
       this.elapsed = 0;
       this.lastFrameTime = 0;
@@ -1723,7 +1881,6 @@
       }
 
       this.health = 100;
-      this.stamina = 100;
       this.score = 0;
       this.elapsed = 0;
       this.renderer.player.reset();
@@ -1734,6 +1891,7 @@
 
     startNextLevel() {
       if (this.levels.advance()) {
+        this.renderer.player.stamina.resetStamina();
         this.setState(GAME_STATE.PLAYING);
       } else {
         this.setState(GAME_STATE.MENU);

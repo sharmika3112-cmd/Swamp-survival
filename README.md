@@ -14,14 +14,17 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Detailed swamp scene with large trunks, hanging vines, dense bushes, reeds, tall grass, rocks, and fallen logs.
 - Animated water ripples, reflections, floating leaves, bobbing lily pads, occasional bubbles, fog, fireflies, dust, and gentle lighting.
 - Original Canvas-drawn explorer with a reusable `Player` class, idle breathing, directional flipping, shadow, backpack, hat, survival jacket, trousers, and boots.
-- Animated `IDLE`, `WALK`, `RUN`, and `JUMP` states with delta-time horizontal movement, gravity, grounded jumping, and canvas-edge limits.
+- Animated `IDLE`, `WALK`, `RUN`, and `JUMP` states with delta-time movement, gravity, grounded jumping, and canvas-edge limits.
+- Player-owned stamina manager with 100-point capacity, 1/sec walking drain, 15/sec running drain, an 8-point jump cost, and 12/sec recovery while resting.
+- Running locks at zero stamina and unlocks at 20; the low-energy warning starts below 25.
+- Stamina HUD with animated color-coded bar, lightning icon, numeric value, percentage, low-energy warning, and exhaustion notice.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
 - Keyboard controls reference and Escape navigation between menu panels.
 - Working sound and music toggles plus master volume, using generated Web Audio sounds.
 - Central game states: `MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, and `GAME_OVER`.
 - Five-level progression scaffold with an unlock method for future progression.
-- HUD scaffold for health, stamina, score, elapsed time, and current level.
+- HUD for health, stamina, score, elapsed time, and current level.
 - Keyboard state tracking, Enter or Space to start from the main menu, and Escape to pause or continue.
 - RequestAnimationFrame render loop with elapsed-time tracking while playing.
 
@@ -33,9 +36,11 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - **A / Left Arrow:** Move left.
 - **D / Right Arrow:** Move right.
 - **W / Up Arrow / Space:** Jump while grounded.
-- **Shift:** Run faster while moving; stamina consumption is not implemented yet.
+- **Shift:** Run faster while moving; running consumes 15 stamina per second.
+- **Rest:** Stand still on the ground to recover 12 stamina per second.
+- Walking consumes 1 stamina per second; each successful jump costs 8 stamina.
 
-Health and stamina consumption, enemies, and the remaining playable levels are intentionally not implemented yet.
+Health changes, enemies, and the remaining playable levels are intentionally not implemented yet.
 
 ## Project structure
 
