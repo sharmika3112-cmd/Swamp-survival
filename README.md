@@ -14,7 +14,7 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Detailed swamp scene with large trunks, hanging vines, dense bushes, reeds, tall grass, rocks, and fallen logs.
 - Animated water ripples, reflections, floating leaves, bobbing lily pads, occasional bubbles, fog, fireflies, dust, and gentle lighting.
 - Original Canvas-drawn explorer with a reusable `Player` class, idle breathing, directional flipping, shadow, backpack, hat, survival jacket, trousers, and boots.
-- Animation-ready `IDLE`, `WALK`, `RUN`, and `JUMP` states; only idle runs automatically until movement is added.
+- Animated `IDLE`, `WALK`, `RUN`, and `JUMP` states with delta-time horizontal movement, gravity, grounded jumping, and canvas-edge limits.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
 - Keyboard controls reference and Escape navigation between menu panels.
@@ -22,7 +22,7 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Central game states: `MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, and `GAME_OVER`.
 - Five-level progression scaffold with an unlock method for future progression.
 - HUD scaffold for health, stamina, score, elapsed time, and current level.
-- Keyboard state tracking, Enter to start from the main menu, and Escape to pause or continue.
+- Keyboard state tracking, Enter or Space to start from the main menu, and Escape to pause or continue.
 - RequestAnimationFrame render loop with elapsed-time tracking while playing.
 
 ## Controls
@@ -30,12 +30,12 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - **Mouse / touch:** Navigate the menu and activate buttons.
 - **Enter:** Start from the main menu or resume from pause.
 - **Escape:** Return to the previous menu panel, pause, or resume.
-- **A / Left Arrow:** Face left; movement is not implemented yet.
-- **D / Right Arrow:** Face right; movement is not implemented yet.
-- **W / Up Arrow / Space:** Jump (planned; jumping is not implemented yet).
-- **Shift:** Run (planned; running is not implemented yet).
+- **A / Left Arrow:** Move left.
+- **D / Right Arrow:** Move right.
+- **W / Up Arrow / Space:** Jump while grounded.
+- **Shift:** Run faster while moving; stamina consumption is not implemented yet.
 
-Player movement, survival mechanics, enemies, and the remaining playable levels are intentionally not implemented yet.
+Health and stamina consumption, enemies, and the remaining playable levels are intentionally not implemented yet.
 
 ## Project structure
 

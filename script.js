@@ -3,6 +3,7 @@
 
   const GAME_WIDTH = 1000;
   const GAME_HEIGHT = 600;
+  const EMPTY_KEYS = new Set();
   const GAME_STATE = Object.freeze({
     MENU: "MENU",
     PLAYING: "PLAYING",
@@ -94,8 +95,10 @@
     handleKeyDown(event) {
       const key = event.key.toLowerCase();
       const handledKeys = ["enter", " ", "escape", "arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "shift"];
-      const targetIsControl = event.target instanceof HTMLElement
-        && Boolean(event.target.closest("button, a, input, select, textarea"));
+      const focusedControl = event.target instanceof HTMLElement
+        ? event.target.closest("button, a, input, select, textarea")
+        : null;
+      const targetIsControl = Boolean(focusedControl && !focusedControl.closest("[hidden]"));
       if (handledKeys.includes(key) && (!targetIsControl || key === "escape")) {
         event.preventDefault();
       }
@@ -105,13 +108,13 @@
       }
 
       this.keysDown.add(key);
-      if (key === "a" || key === "arrowleft") {
-        this.onAction("face-left");
-      } else if (key === "d" || key === "arrowright") {
-        this.onAction("face-right");
-      } else if (key === "enter" || key === " ") {
+      if (key === "enter") {
         if (!targetIsControl) {
           this.onAction("confirm");
+        }
+      } else if (key === " " || key === "w" || key === "arrowup") {
+        if (key !== " " || !targetIsControl) {
+          this.onAction("jump", key);
         }
       } else if (key === "escape") {
         this.onAction("escape");
@@ -123,6 +126,10 @@
     }
 
     handleBlur() {
+      this.keysDown.clear();
+    }
+
+    clear() {
       this.keysDown.clear();
     }
   }
@@ -225,8 +232,14 @@
       this.width = 58;
       this.height = 116;
       this.speed = 175;
+      this.runMultiplier = 1.7;
+      this.gravity = 1350;
+      this.jumpForce = 500;
       this.x = x;
       this.y = y;
+      this.groundY = y + this.height;
+      this.horizontalVelocity = 0;
+      this.verticalVelocity = 0;
       this.direction = "right";
       this.currentAnimation = "IDLE";
       this.currentFrame = 0;
@@ -241,44 +254,96 @@
       this.transitionFromLean = 0;
     }
 
-    update(deltaTime) {
+    update(deltaTime, keysDown = EMPTY_KEYS, allowMovement = true) {
       if (deltaTime <= 0) {
         return;
       }
 
+      if (!allowMovement) {
+        if (this.grounded && this.currentAnimation !== "IDLE") {
+          this.setAnimation("IDLE");
+        }
+        this.advanceAnimation(deltaTime);
+        return;
+      }
+
+      const movingLeft = keysDown.has("a") || keysDown.has("arrowleft");
+      const movingRight = keysDown.has("d") || keysDown.has("arrowright");
+      const horizontalInput = Number(movingRight) - Number(movingLeft);
+      const running = horizontalInput !== 0 && keysDown.has("shift");
+      const movementSpeed = this.speed * (running ? this.runMultiplier : 1);
+      const previousX = this.x;
+
+      if (horizontalInput !== 0) {
+        this.changeDirection(horizontalInput < 0 ? "left" : "right");
+        this.x = Math.max(0, Math.min(
+          GAME_WIDTH - this.width,
+          this.x + horizontalInput * movementSpeed * deltaTime
+        ));
+      }
+
+      const moved = this.x !== previousX;
+      this.horizontalVelocity = moved ? horizontalInput * movementSpeed : 0;
+
+      if (!this.grounded) {
+        this.verticalVelocity += this.gravity * deltaTime;
+        this.y += this.verticalVelocity * deltaTime;
+        const groundTop = this.groundY - this.height;
+        if (this.y >= groundTop && this.verticalVelocity >= 0) {
+          this.y = groundTop;
+          this.verticalVelocity = 0;
+          this.grounded = true;
+        }
+      }
+
+      if (this.grounded) {
+        this.setAnimation(moved ? (running ? "RUN" : "WALK") : "IDLE");
+      } else if (this.currentAnimation !== "JUMP") {
+        this.setAnimation("JUMP");
+      }
+
+      this.advanceAnimation(deltaTime);
+    }
+
+    advanceAnimation(deltaTime) {
       this.animationTime += deltaTime;
       this.transitionTime = Math.min(this.transitionTime + deltaTime, 0.18);
 
       this.currentFrame = Math.floor(this.animationTime * PLAYER_FRAME_RATES[this.currentAnimation])
         % PLAYER_FRAME_COUNTS[this.currentAnimation];
+    }
 
-      if (this.currentAnimation === "JUMP" && this.animationTime >= 0.76) {
-        this.grounded = true;
-        this.setAnimation("IDLE");
+    jump() {
+      if (!this.grounded) {
+        return false;
       }
+
+      this.verticalVelocity = -this.jumpForce;
+      this.grounded = false;
+      this.setAnimation("JUMP");
+      return true;
     }
 
     draw(ctx) {
       const centerX = this.x + this.width / 2;
-      const groundY = this.y + this.height;
-      const jumpProgress = this.currentAnimation === "JUMP"
-        ? Math.min(this.animationTime / 0.76, 1)
-        : 0;
-      const jumpLift = Math.sin(jumpProgress * Math.PI) * 23;
+      const jumpHeight = Math.max(0, this.groundY - this.height - this.y);
+      const jumpPose = this.grounded
+        ? 0
+        : Math.max(0, 1 - Math.abs(this.verticalVelocity) / this.jumpForce);
       const idleBreath = this.currentAnimation === "IDLE"
         ? Math.sin(this.animationTime * 2.3) * 1.15
         : 0;
-      const shadowScale = 1 - jumpLift / 90;
+      const shadowScale = Math.max(0.54, 1 - jumpHeight / 220);
 
       ctx.save();
-      ctx.fillStyle = `rgba(11, 17, 12, ${0.34 - jumpLift / 180})`;
+      ctx.fillStyle = `rgba(11, 17, 12, ${0.34 - jumpHeight / 460})`;
       ctx.beginPath();
-      ctx.ellipse(centerX, groundY + 2, 24 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(centerX, this.groundY + 2, 24 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       ctx.save();
-      ctx.translate(centerX, groundY - jumpLift + idleBreath);
+      ctx.translate(centerX, this.y + this.height + idleBreath);
       ctx.scale(this.direction === "left" ? -1 : 1, 1);
       const linearTransition = Math.min(this.transitionTime / 0.18, 1);
       const transition = linearTransition * linearTransition * (3 - 2 * linearTransition);
@@ -294,7 +359,6 @@
       const stride = this.transitionFromStride + (targetStride - this.transitionFromStride) * transition;
       const armSwing = this.transitionFromArmSwing + (targetArmSwing - this.transitionFromArmSwing) * transition;
       const lean = this.transitionFromLean + (targetLean - this.transitionFromLean) * transition;
-      const jumpPose = jumpProgress > 0 ? Math.sin(jumpProgress * Math.PI) : 0;
       const jumpTuck = jumpPose * 5;
 
       this.lastStride = stride;
@@ -546,7 +610,9 @@
       this.transitionFromStride = this.lastStride;
       this.transitionFromArmSwing = this.lastArmSwing;
       this.transitionFromLean = this.lastLean;
-      this.grounded = animation !== "JUMP";
+      if (animation === "JUMP") {
+        this.grounded = false;
+      }
     }
 
     changeDirection(direction) {
@@ -559,6 +625,9 @@
     reset() {
       this.x = this.spawnX;
       this.y = this.spawnY;
+      this.groundY = this.spawnY + this.height;
+      this.horizontalVelocity = 0;
+      this.verticalVelocity = 0;
       this.direction = "right";
       this.currentAnimation = "IDLE";
       this.currentFrame = 0;
@@ -683,7 +752,6 @@
       const ctx = this.context;
       ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
       this.updateParticles(deltaTime);
-      this.player.update(deltaTime);
       ctx.drawImage(this.layers[0], 0, 0);
       ctx.drawImage(this.layers[1], 0, 0);
       ctx.drawImage(this.layers[2], 0, 0);
@@ -1451,7 +1519,7 @@
       this.elapsed = 0;
       this.lastFrameTime = 0;
 
-      this.input = new InputController((action) => this.handleInput(action));
+      this.input = new InputController((action, key) => this.handleInput(action, key));
       this.mainMenu.addEventListener("click", (event) => this.handleMenuClick(event));
       this.mainMenu.addEventListener("input", (event) => this.handleMenuInput(event));
       this.overlayActions.addEventListener("click", (event) => {
@@ -1474,20 +1542,24 @@
 
       if (this.state === GAME_STATE.PLAYING) {
         this.elapsed += deltaTime;
+        this.renderer.player.update(deltaTime, this.input.keysDown, true);
+      } else if (this.state === GAME_STATE.MENU) {
+        this.renderer.player.update(deltaTime, EMPTY_KEYS, false);
       }
 
       this.renderer.draw(time / 1000, this, deltaTime);
       requestAnimationFrame((nextTime) => this.gameLoop(nextTime));
     }
 
-    handleInput(action) {
-      if (this.state === GAME_STATE.PLAYING && action === "face-left") {
-        this.renderer.player.changeDirection("left");
-        return;
-      }
-
-      if (this.state === GAME_STATE.PLAYING && action === "face-right") {
-        this.renderer.player.changeDirection("right");
+    handleInput(action, key) {
+      if (action === "jump") {
+        if (this.state === GAME_STATE.PLAYING) {
+          this.renderer.player.jump();
+        } else if (this.state === GAME_STATE.MENU && this.menuView === "main" && key === " ") {
+          this.startLevel(0);
+        } else if (this.state === GAME_STATE.PAUSED && key === " ") {
+          this.startOrResume();
+        }
         return;
       }
 
@@ -1628,6 +1700,7 @@
       } else if (action === "menu") {
         this.menuView = "main";
         this.menuHistory = [];
+        this.renderer.player.reset();
         this.setState(GAME_STATE.MENU);
       } else if (action === "restart") {
         this.restart();
@@ -1684,6 +1757,7 @@
       if (!Object.values(GAME_STATE).includes(nextState)) {
         throw new Error(`Unknown game state: ${nextState}`);
       }
+      this.input.clear();
       this.state = nextState;
       this.updateInterface();
     }
