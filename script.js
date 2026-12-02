@@ -14,6 +14,29 @@
   const PLAYER_ANIMATIONS = new Set(["IDLE", "WALK", "RUN", "JUMP"]);
   const PLAYER_FRAME_RATES = Object.freeze({ IDLE: 4, WALK: 10, RUN: 16, JUMP: 12 });
   const PLAYER_FRAME_COUNTS = Object.freeze({ IDLE: 2, WALK: 8, RUN: 8, JUMP: 5 });
+  const COLLISION_TYPES = new Set([
+    "solid",
+    "normalHazard",
+    "strongHazard",
+    "enemy",
+    "collectible"
+  ]);
+  const TRAIL_BOULDERS = Object.freeze([
+    Object.freeze({
+      id: "trail-boulder-west",
+      x: 350,
+      y: 464,
+      size: 1.05,
+      bounds: Object.freeze({ x: 326, y: 451, width: 48, height: 24 })
+    }),
+    Object.freeze({
+      id: "trail-boulder-east",
+      x: 650,
+      y: 464,
+      size: 1.05,
+      bounds: Object.freeze({ x: 626, y: 451, width: 48, height: 24 })
+    })
+  ]);
 
   class StaminaManager {
     constructor() {
@@ -101,6 +124,222 @@
     }
   }
 
+  class CollisionManager {
+    constructor() {
+      this.objects = new Map();
+      this.solidObjects = [];
+      this.interactiveObjects = [];
+      this.activeContacts = new Set();
+      this.debugEnabled = false;
+
+      TRAIL_BOULDERS.forEach((boulder) => {
+        this.addObject({
+          id: boulder.id,
+          type: "solid",
+          bounds: boulder.bounds
+        });
+      });
+    }
+
+    addObject(object) {
+      if (!object || typeof object.id !== "string" || object.id.trim() === "") {
+        throw new TypeError("A collision object must have a non-empty string id.");
+      }
+      if (!COLLISION_TYPES.has(object.type)) {
+        throw new TypeError(`Unknown collision object type: ${object.type}`);
+      }
+      const bounds = object.bounds;
+      if (!bounds
+        || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)
+        || bounds.width <= 0
+        || bounds.height <= 0) {
+        throw new RangeError("Collision object bounds must be a positive finite rectangle.");
+      }
+      if (this.objects.has(object.id)) {
+        throw new Error(`Collision object id already exists: ${object.id}`);
+      }
+
+      const isHazard = object.type === "normalHazard"
+        || object.type === "strongHazard"
+        || object.type === "enemy";
+      const defaultDamage = object.type === "strongHazard" ? 20 : 10;
+      const entry = {
+        id: object.id,
+        type: object.type,
+        bounds: {
+          x: bounds.x,
+          y: bounds.y,
+          width: bounds.width,
+          height: bounds.height
+        },
+        damage: isHazard ? (object.damage === undefined ? defaultDamage : object.damage) : 0,
+        onContact: object.onContact
+      };
+
+      if (isHazard && (!Number.isFinite(entry.damage) || entry.damage <= 0)) {
+        throw new RangeError("Hazard damage must be a positive finite number.");
+      }
+      if (entry.onContact !== undefined && typeof entry.onContact !== "function") {
+        throw new TypeError("Collision onContact must be a function.");
+      }
+
+      this.objects.set(entry.id, entry);
+      if (entry.type === "solid") {
+        this.solidObjects.push(entry);
+      } else {
+        this.interactiveObjects.push(entry);
+      }
+      return entry;
+    }
+
+    removeObject(id) {
+      const object = this.objects.get(id);
+      if (!object) {
+        return false;
+      }
+
+      this.objects.delete(id);
+      this.activeContacts.delete(id);
+      const collection = object.type === "solid" ? this.solidObjects : this.interactiveObjects;
+      const index = collection.indexOf(object);
+      if (index !== -1) {
+        collection.splice(index, 1);
+      }
+      return true;
+    }
+
+    resetContacts() {
+      this.activeContacts.clear();
+    }
+
+    movePlayer(player, axis, distance) {
+      if ((axis !== "x" && axis !== "y") || !Number.isFinite(distance)) {
+        throw new TypeError("Player collision movement requires an x/y axis and finite distance.");
+      }
+
+      const position = axis === "x" ? "x" : "y";
+      const previousPosition = player[position];
+      const maxPosition = axis === "x"
+        ? GAME_WIDTH - player.width
+        : player.groundY - player.height;
+      player[position] = Math.max(0, Math.min(maxPosition, previousPosition + distance));
+      let collidedWithSolid = false;
+
+      for (let index = 0; index < this.solidObjects.length; index += 1) {
+        const obstacle = this.solidObjects[index];
+        const playerBounds = player.getBounds();
+        if (!CollisionManager.intersects(playerBounds, obstacle.bounds)) {
+          continue;
+        }
+
+        collidedWithSolid = true;
+        if (axis === "x") {
+          if (distance > 0) {
+            player.x = obstacle.bounds.x - player.hitbox.offsetX - player.hitbox.width;
+          } else if (distance < 0) {
+            player.x = obstacle.bounds.x + obstacle.bounds.width - player.hitbox.offsetX;
+          } else {
+            const pushLeft = playerBounds.x + playerBounds.width - obstacle.bounds.x;
+            const pushRight = obstacle.bounds.x + obstacle.bounds.width - playerBounds.x;
+            player.x += pushLeft < pushRight ? -pushLeft : pushRight;
+          }
+          player.x = Math.max(0, Math.min(GAME_WIDTH - player.width, player.x));
+        } else if (distance > 0) {
+          player.y = obstacle.bounds.y - player.hitbox.offsetY - player.hitbox.height;
+          player.verticalVelocity = 0;
+          player.grounded = true;
+          player.groundedOnObjectId = obstacle.id;
+        } else if (distance < 0) {
+          player.y = obstacle.bounds.y + obstacle.bounds.height - player.hitbox.offsetY;
+          player.verticalVelocity = 0;
+          player.grounded = false;
+          player.groundedOnObjectId = null;
+        }
+      }
+
+      if (axis === "y" && !collidedWithSolid && player.y >= player.groundY - player.height) {
+        player.y = player.groundY - player.height;
+        player.verticalVelocity = 0;
+        player.grounded = true;
+        player.groundedOnObjectId = null;
+      } else if (axis === "x" && player.groundedOnObjectId) {
+        const support = this.objects.get(player.groundedOnObjectId);
+        const bounds = player.getBounds();
+        if (!support
+          || !CollisionManager.intersects(
+            { x: bounds.x, y: bounds.y + 1, width: bounds.width, height: bounds.height },
+            support.bounds
+          )
+          || Math.abs(bounds.y + bounds.height - support.bounds.y) > 1) {
+          player.grounded = false;
+          player.groundedOnObjectId = null;
+        }
+      }
+
+      return player[position] - previousPosition;
+    }
+
+    updatePlayer(player, onCollision) {
+      const playerBounds = player.getBounds();
+      for (let index = this.interactiveObjects.length - 1; index >= 0; index -= 1) {
+        const object = this.interactiveObjects[index];
+        if (!CollisionManager.intersects(playerBounds, object.bounds)) {
+          this.activeContacts.delete(object.id);
+          continue;
+        }
+        if (this.activeContacts.has(object.id)) {
+          continue;
+        }
+
+        if (onCollision(object, player) !== false) {
+          this.activeContacts.add(object.id);
+        }
+      }
+    }
+
+    drawDebug(ctx, player) {
+      if (!this.debugEnabled) {
+        return;
+      }
+
+      const colors = {
+        solid: "#87c98a",
+        normalHazard: "#ef806d",
+        strongHazard: "#f05d52",
+        enemy: "#e9a363",
+        collectible: "#78d5ce"
+      };
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.font = "10px Consolas, monospace";
+      this.objects.forEach((object) => {
+        const { x, y, width, height } = object.bounds;
+        ctx.strokeStyle = colors[object.type];
+        ctx.fillStyle = `${colors[object.type]}22`;
+        ctx.fillRect(x, y, width, height);
+        ctx.strokeRect(x, y, width, height);
+        ctx.fillStyle = colors[object.type];
+        ctx.fillText(object.id, x, y - 5);
+      });
+
+      const bounds = player.getBounds();
+      ctx.strokeStyle = "#f4d96b";
+      ctx.fillStyle = "rgba(244, 217, 107, 0.12)";
+      ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+      ctx.strokeRect(bounds.x, bounds.y, bounds.width, bounds.height);
+      ctx.fillStyle = "#f4d96b";
+      ctx.fillText("PLAYER HITBOX", bounds.x, bounds.y - 5);
+      ctx.restore();
+    }
+
+    static intersects(first, second) {
+      return first.x < second.x + second.width
+        && first.x + first.width > second.x
+        && first.y < second.y + second.height
+        && first.y + first.height > second.y;
+    }
+  }
+
   const LEVELS = Object.freeze([
     { name: "Southern Marshes", available: true },
     { name: "Sunken Causeway", available: false },
@@ -180,7 +419,7 @@
 
     handleKeyDown(event) {
       const key = event.key.toLowerCase();
-      const handledKeys = ["enter", " ", "escape", "arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "shift"];
+      const handledKeys = ["enter", " ", "escape", "arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "shift", "f3"];
       const focusedControl = event.target instanceof HTMLElement
         ? event.target.closest("button, a, input, select, textarea")
         : null;
@@ -204,6 +443,8 @@
         }
       } else if (key === "escape") {
         this.onAction("escape");
+      } else if (key === "f3") {
+        this.onAction("toggle-collision-debug");
       }
     }
 
@@ -321,6 +562,7 @@
       this.runMultiplier = 1.7;
       this.gravity = 1350;
       this.jumpForce = 500;
+      this.hitbox = Object.freeze({ offsetX: 10, offsetY: 8, width: 38, height: 108 });
       this.stamina = new StaminaManager();
       this.maxHealth = 100;
       this.health = this.maxHealth;
@@ -337,6 +579,7 @@
       this.currentAnimation = "IDLE";
       this.currentFrame = 0;
       this.grounded = true;
+      this.groundedOnObjectId = null;
       this.animationTime = 0;
       this.transitionTime = 0;
       this.lastStride = 0;
@@ -347,7 +590,7 @@
       this.transitionFromLean = 0;
     }
 
-    update(deltaTime, keysDown = EMPTY_KEYS, allowMovement = true) {
+    update(deltaTime, keysDown = EMPTY_KEYS, allowMovement = true, collisionManager = null) {
       if (deltaTime <= 0) {
         return;
       }
@@ -373,24 +616,31 @@
 
       if (horizontalInput !== 0) {
         this.changeDirection(horizontalInput < 0 ? "left" : "right");
-        this.x = Math.max(0, Math.min(
-          GAME_WIDTH - this.width,
-          this.x + horizontalInput * movementSpeed * deltaTime
-        ));
+        const horizontalDistance = horizontalInput * movementSpeed * deltaTime;
+        if (collisionManager) {
+          collisionManager.movePlayer(this, "x", horizontalDistance);
+        } else {
+          this.x = Math.max(0, Math.min(GAME_WIDTH - this.width, this.x + horizontalDistance));
+        }
       }
 
       const moved = this.x !== previousX;
       const runningNow = moved && running;
-      this.horizontalVelocity = moved ? horizontalInput * movementSpeed : 0;
+      this.horizontalVelocity = moved ? (this.x - previousX) / deltaTime : 0;
 
       if (!this.grounded) {
         this.verticalVelocity += this.gravity * deltaTime;
-        this.y += this.verticalVelocity * deltaTime;
-        const groundTop = this.groundY - this.height;
-        if (this.y >= groundTop && this.verticalVelocity >= 0) {
-          this.y = groundTop;
-          this.verticalVelocity = 0;
-          this.grounded = true;
+        const verticalDistance = this.verticalVelocity * deltaTime;
+        if (collisionManager) {
+          collisionManager.movePlayer(this, "y", verticalDistance);
+        } else {
+          this.y += verticalDistance;
+          const groundTop = this.groundY - this.height;
+          if (this.y >= groundTop && this.verticalVelocity >= 0) {
+            this.y = groundTop;
+            this.verticalVelocity = 0;
+            this.grounded = true;
+          }
         }
       }
 
@@ -468,6 +718,7 @@
       this.stamina.consumeStamina(this.stamina.staminaConsumption.jumping);
       this.verticalVelocity = -this.jumpForce;
       this.grounded = false;
+      this.groundedOnObjectId = null;
       this.setAnimation("JUMP");
       return true;
     }
@@ -796,6 +1047,7 @@
       this.currentAnimation = "IDLE";
       this.currentFrame = 0;
       this.grounded = true;
+      this.groundedOnObjectId = null;
       this.animationTime = 0;
       this.transitionTime = 0;
       this.lastStride = 0;
@@ -809,7 +1061,12 @@
     }
 
     getBounds() {
-      return { x: this.x, y: this.y, width: this.width, height: this.height };
+      return {
+        x: this.x + this.hitbox.offsetX,
+        y: this.y + this.hitbox.offsetY,
+        width: this.hitbox.width,
+        height: this.hitbox.height
+      };
     }
   }
 
@@ -930,6 +1187,7 @@
       this.drawFog(ctx, time);
       this.drawDust(ctx, time);
       this.drawFireflies(ctx, time);
+      game.collisions.drawDebug(ctx, this.player);
 
       if (game.state !== GAME_STATE.MENU) {
         this.drawHud(ctx, game, time);
@@ -1308,6 +1566,7 @@
         { x: 253, y: 323, size: 0.68 },
         { x: 761, y: 368, size: 0.7 }
       ].forEach((rock) => this.drawStone(ctx, rock.x, rock.y, rock.size));
+      TRAIL_BOULDERS.forEach((boulder) => this.drawStone(ctx, boulder.x, boulder.y, boulder.size));
     }
 
     drawStone(ctx, x, y, size) {
@@ -1770,6 +2029,7 @@
 
       this.levels = new LevelManager(LEVELS);
       this.renderer = new SwampRenderer(this.context);
+      this.collisions = new CollisionManager();
       this.audio = new AudioManager();
       this.state = GAME_STATE.MENU;
       this.menuView = "main";
@@ -1801,7 +2061,11 @@
 
       if (this.state === GAME_STATE.PLAYING) {
         this.elapsed += deltaTime;
-        this.renderer.player.update(deltaTime, this.input.keysDown, true);
+        this.renderer.player.update(deltaTime, this.input.keysDown, true, this.collisions);
+        this.collisions.updatePlayer(
+          this.renderer.player,
+          (object, player) => this.handleCollision(object, player)
+        );
       } else if (this.state === GAME_STATE.MENU) {
         this.renderer.player.update(deltaTime, EMPTY_KEYS, false);
       }
@@ -1811,6 +2075,11 @@
     }
 
     handleInput(action, key) {
+      if (action === "toggle-collision-debug") {
+        this.collisions.debugEnabled = !this.collisions.debugEnabled;
+        return;
+      }
+
       if (action === "jump") {
         if (this.state === GAME_STATE.PLAYING) {
           this.renderer.player.jump();
@@ -1984,6 +2253,7 @@
       this.score = 0;
       this.elapsed = 0;
       this.renderer.player.reset();
+      this.collisions.resetContacts();
       this.menuHistory = [];
       this.audio.ensureContext();
       this.setState(GAME_STATE.PLAYING);
@@ -1993,6 +2263,7 @@
       if (this.levels.advance()) {
         this.renderer.player.resetHealth();
         this.renderer.player.stamina.resetStamina();
+        this.collisions.resetContacts();
         this.setState(GAME_STATE.PLAYING);
       } else {
         this.setState(GAME_STATE.MENU);
@@ -2022,6 +2293,18 @@
         this.endGame();
       }
       return damageApplied;
+    }
+
+    handleCollision(object, player) {
+      if (object.type === "normalHazard"
+        || object.type === "strongHazard"
+        || object.type === "enemy") {
+        return this.takePlayerDamage(object.damage);
+      }
+      if (object.type === "collectible" && object.onContact) {
+        return object.onContact(object, player, this) !== false;
+      }
+      return true;
     }
 
     healPlayer(amount) {

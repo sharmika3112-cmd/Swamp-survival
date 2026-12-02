@@ -20,6 +20,8 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Stamina HUD with animated color-coded bar, lightning icon, numeric value, percentage, low-energy warning, and exhaustion notice.
 - Player health with 100-point capacity, capped healing, 10-point normal and 20-point strong hazard damage, and a one-second damage cooldown.
 - Brief damage blinking/red flash, smooth health HUD, low-health warning, and a game-over screen with final score and current-level restart.
+- Player-body AABB hitbox, solid trail boulders, canvas-edge blocking, and a reusable collision manager for solid obstacles, hazards, enemies, and collectibles.
+- Per-contact hazard triggering that respects the player's damage cooldown, plus optional F3 collision-box overlays.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
 - Keyboard controls reference and Escape navigation between menu panels.
@@ -39,6 +41,7 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - **D / Right Arrow:** Move right.
 - **W / Up Arrow / Space:** Jump while grounded.
 - **Shift:** Run faster while moving; running consumes 15 stamina per second.
+- **F3:** Toggle collision debug boxes.
 - **Rest:** Stand still on the ground to recover 12 stamina per second.
 - Walking consumes 1 stamina per second; each successful jump costs 8 stamina.
 Health and damage can be tested from the browser console while playing:
@@ -51,6 +54,21 @@ swampSurvivalGame.takePlayerDamage(100); // game over
 ```
 
 The reusable damage API is ready for future hazards; enemies and the remaining playable levels are not implemented yet.
+
+Collision objects can be added from the browser console while playing. This places a strong hazard directly on the player's current hitbox; it damages once on contact and can be removed afterward:
+
+```js
+const game = swampSurvivalGame;
+const player = game.renderer.player;
+game.collisions.addObject({
+  id: "test-hazard",
+  type: "strongHazard",
+  bounds: player.getBounds()
+});
+setTimeout(() => game.collisions.removeObject("test-hazard"), 500);
+```
+
+Collision types are `solid`, `normalHazard`, `strongHazard`, `enemy`, and `collectible`. Hazard and enemy objects default to 10 damage, except `strongHazard` which defaults to 20. Solid objects block walking, running, and jumping movement; the two trail boulders are included as sample obstacles.
 
 ## Project structure
 
