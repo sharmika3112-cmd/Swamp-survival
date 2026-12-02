@@ -9,7 +9,10 @@
   const LEVEL_TWO_EXIT = Object.freeze({
     bounds: Object.freeze({ x: 900, y: 350, width: 96, height: 125 })
   });
-  const LEVEL_EXITS = Object.freeze([LEVEL_ONE_EXIT, LEVEL_TWO_EXIT]);
+  const LEVEL_THREE_EXIT = Object.freeze({
+    bounds: Object.freeze({ x: 900, y: 350, width: 96, height: 125 })
+  });
+  const LEVEL_EXITS = Object.freeze([LEVEL_ONE_EXIT, LEVEL_TWO_EXIT, LEVEL_THREE_EXIT]);
   const EMPTY_KEYS = new Set();
   const GAME_STATE = Object.freeze({
     MENU: "MENU",
@@ -170,6 +173,92 @@
       bounds: Object.freeze({ x: 780, y: 410, width: 40, height: 59 })
     })
   ]);
+  const LEVEL_THREE_SOLIDS = Object.freeze([
+    Object.freeze({
+      id: "poisonous-swamp-dead-trunk-west",
+      bounds: Object.freeze({ x: 220, y: 438, width: 55, height: 32 })
+    }),
+    Object.freeze({
+      id: "poisonous-swamp-broken-bridge",
+      bounds: Object.freeze({ x: 470, y: 425, width: 66, height: 45 })
+    }),
+    Object.freeze({
+      id: "poisonous-swamp-rock",
+      bounds: Object.freeze({ x: 650, y: 444, width: 45, height: 27 })
+    }),
+    Object.freeze({
+      id: "poisonous-swamp-dead-branch-east",
+      bounds: Object.freeze({ x: 840, y: 435, width: 66, height: 35 })
+    })
+  ]);
+  const LEVEL_THREE_HAZARDS = Object.freeze([
+    Object.freeze({
+      id: "poisonous-swamp-water-west",
+      type: "normalHazard",
+      damage: 12,
+      warning: "WARNING! TOXIC WATER",
+      visual: "toxic-water",
+      bounds: Object.freeze({ x: 320, y: 450, width: 50, height: 19 })
+    }),
+    Object.freeze({
+      id: "poisonous-swamp-plant-west",
+      type: "strongHazard",
+      damage: 18,
+      warning: "DANGER! POISONOUS PLANT",
+      visual: "toxic-plant",
+      bounds: Object.freeze({ x: 390, y: 410, width: 42, height: 59 })
+    }),
+    Object.freeze({
+      id: "poisonous-swamp-mud-pit",
+      type: "normalHazard",
+      damage: 10,
+      warning: "DANGER! TOXIC MUD",
+      visual: "toxic-mud",
+      bounds: Object.freeze({ x: 565, y: 450, width: 34, height: 19 })
+    }),
+    Object.freeze({
+      id: "poisonous-swamp-plant-east",
+      type: "strongHazard",
+      damage: 18,
+      warning: "DANGER! POISONOUS PLANT",
+      visual: "toxic-plant",
+      bounds: Object.freeze({ x: 745, y: 410, width: 42, height: 59 })
+    })
+  ]);
+  const LEVEL_THREE_TIMED_HAZARDS = Object.freeze([
+    Object.freeze({
+      id: "toxic-fog-west",
+      kind: "fog",
+      damage: 6,
+      damageInterval: 1.6,
+      warning: "TOXIC FOG! MOVE QUICKLY!",
+      bounds: Object.freeze({ x: 278, y: 306, width: 150, height: 163 })
+    }),
+    Object.freeze({
+      id: "gas-vent-causeway",
+      kind: "gas-vent",
+      damage: 12,
+      damageInterval: 1.1,
+      warning: "GAS VENT WARNING! MOVE!",
+      bounds: Object.freeze({ x: 545, y: 412, width: 50, height: 58 }),
+      cycleDuration: 6,
+      warningDuration: 1.4,
+      activeDuration: 1.6,
+      phaseOffset: 0
+    }),
+    Object.freeze({
+      id: "gas-vent-eastern-bank",
+      kind: "gas-vent",
+      damage: 12,
+      damageInterval: 1.1,
+      warning: "GAS VENT WARNING! MOVE!",
+      bounds: Object.freeze({ x: 792, y: 412, width: 50, height: 58 }),
+      cycleDuration: 6,
+      warningDuration: 1.4,
+      activeDuration: 1.6,
+      phaseOffset: 2.8
+    })
+  ]);
   const [
     THORNY_BUSH_HAZARD,
     POISONOUS_WATER_HAZARD,
@@ -226,7 +315,21 @@
         damage: 20
       })
     ]),
-    Object.freeze([]),
+    Object.freeze([
+      Object.freeze({
+        id: "crocodile-toxic-swamp",
+        x: 690,
+        y: 382,
+        patrolMin: 660,
+        patrolMax: 760,
+        patrolSpeed: 28,
+        chaseSpeed: 62,
+        detectionRadius: 145,
+        loseRadius: 240,
+        attackRange: 48,
+        damage: 18
+      })
+    ]),
     Object.freeze([]),
     Object.freeze([])
   ]);
@@ -354,7 +457,64 @@
         height: 30
       })
     ]),
-    Object.freeze([]),
+    Object.freeze([
+      Object.freeze({
+        id: "health-herb-poisonous-swamp",
+        type: COLLECTIBLE_TYPE.HEALTH_HERB,
+        x: 145,
+        y: 416,
+        width: 28,
+        height: 34
+      }),
+      Object.freeze({
+        id: "survival-coin-poisonous-swamp-west",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 190,
+        y: 414,
+        width: 24,
+        height: 30
+      }),
+      Object.freeze({
+        id: "stamina-fruit-poisonous-swamp-west",
+        type: COLLECTIBLE_TYPE.STAMINA_FRUIT,
+        x: 365,
+        y: 414,
+        width: 30,
+        height: 34
+      }),
+      Object.freeze({
+        id: "survival-coin-poisonous-swamp-mid",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 435,
+        y: 414,
+        width: 24,
+        height: 30
+      }),
+      Object.freeze({
+        id: "supply-box-poisonous-swamp",
+        type: COLLECTIBLE_TYPE.SUPPLY_BOX,
+        x: 610,
+        y: 414,
+        width: 30,
+        height: 34
+      }),
+      Object.freeze({
+        id: "stamina-fruit-poisonous-swamp-east",
+        type: COLLECTIBLE_TYPE.STAMINA_FRUIT,
+        x: 705,
+        y: 414,
+        width: 30,
+        height: 34
+      }),
+      Object.freeze({
+        id: "survival-coin-poisonous-swamp-east",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 810,
+        y: 414,
+        width: 24,
+        height: 30
+      })
+    ]),
     Object.freeze([]),
     Object.freeze([])
   ]);
@@ -385,6 +545,13 @@
       title: "LEVEL 2 - CROCODILE TERRITORY",
       message: "CROSS THE CROCODILE-INFESTED SWAMP AND REACH THE EXIT!",
       controls: "WARNING! DANGEROUS CROCODILES AHEAD!"
+    })
+  ]);
+  const LEVEL_THREE_BRIEFING = Object.freeze([
+    Object.freeze({
+      title: "LEVEL 3 - POISONOUS SWAMP",
+      message: "SURVIVE THE TOXIC SWAMP AND REACH THE EXIT!",
+      controls: "CAUTION! TOXIC ZONES CAN DRAIN YOUR HEALTH!"
     })
   ]);
 
@@ -493,12 +660,16 @@
         ? [...TRAIL_BOULDERS, ...SCENE_SOLIDS]
         : levelIndex === 1
           ? LEVEL_TWO_SOLIDS
-          : [];
+          : levelIndex === 2
+            ? LEVEL_THREE_SOLIDS
+            : [];
       const hazards = levelIndex === 0
         ? TERRAIN_HAZARDS
         : levelIndex === 1
           ? LEVEL_TWO_HAZARDS
-          : [];
+          : levelIndex === 2
+            ? LEVEL_THREE_HAZARDS
+            : [];
 
       solids.forEach((solid) => {
         this.addObject({ id: solid.id, type: "solid", bounds: solid.bounds });
@@ -726,10 +897,204 @@
     }
   }
 
+  class LevelHazardManager {
+    constructor() {
+      this.zones = [];
+    }
+
+    configureLevel(levelIndex) {
+      this.zones = levelIndex === 2
+        ? LEVEL_THREE_TIMED_HAZARDS.map((config) => ({
+          ...config,
+          elapsed: 0,
+          exposureCooldownRemaining: 0,
+          wasExposed: false
+        }))
+        : [];
+    }
+
+    getGasVentPhase(zone) {
+      const phase = (zone.elapsed + zone.phaseOffset) % zone.cycleDuration;
+      const idleDuration = zone.cycleDuration - zone.warningDuration - zone.activeDuration;
+      const activeStart = idleDuration + zone.warningDuration;
+      return {
+        phase,
+        idleDuration,
+        activeStart,
+        warning: phase >= idleDuration && phase < activeStart,
+        active: phase >= activeStart
+      };
+    }
+
+    update(deltaTime, player, game) {
+      if (deltaTime <= 0) {
+        return;
+      }
+
+      const playerBounds = player.getBounds();
+      this.zones.forEach((zone) => {
+        if (game.state !== GAME_STATE.PLAYING) {
+          return;
+        }
+
+        if (zone.kind === "gas-vent") {
+          zone.elapsed = (zone.elapsed + deltaTime) % zone.cycleDuration;
+        }
+
+        const ventPhase = zone.kind === "gas-vent" ? this.getGasVentPhase(zone) : null;
+        if (ventPhase && ventPhase.warning) {
+          const warningBounds = {
+            x: zone.bounds.x - 110,
+            y: zone.bounds.y - 180,
+            width: zone.bounds.width + 220,
+            height: zone.bounds.height + 180
+          };
+          if (CollisionManager.intersects(playerBounds, warningBounds)) {
+            const remainingWarning = zone.warningDuration - (ventPhase.phase - ventPhase.idleDuration);
+            game.showWarning(zone.warning, Math.max(0.25, remainingWarning), 2);
+          }
+        }
+
+        const active = zone.kind === "fog" || ventPhase.active;
+        const exposed = active && CollisionManager.intersects(playerBounds, zone.bounds);
+        if (exposed && !zone.wasExposed) {
+          game.showWarning(zone.warning, 2.4, 2);
+        }
+        zone.wasExposed = exposed;
+
+        if (!exposed) {
+          zone.exposureCooldownRemaining = 0;
+          return;
+        }
+
+        zone.exposureCooldownRemaining = Math.max(0, zone.exposureCooldownRemaining - deltaTime);
+        if (zone.exposureCooldownRemaining === 0) {
+          if (game.takePlayerDamage(zone.damage)) {
+            game.showWarning(zone.warning, 2.4, 3);
+          }
+          zone.exposureCooldownRemaining = zone.damageInterval;
+        }
+      });
+    }
+
+    draw(ctx, time) {
+      this.zones.forEach((zone) => {
+        if (zone.kind === "fog") {
+          const bounds = zone.bounds;
+          const drift = Math.sin(time * 0.42) * 10;
+          const fog = ctx.createRadialGradient(
+            bounds.x + bounds.width * 0.52 + drift,
+            bounds.y + bounds.height * 0.62,
+            3,
+            bounds.x + bounds.width * 0.52 + drift,
+            bounds.y + bounds.height * 0.62,
+            bounds.width * 0.92
+          );
+          fog.addColorStop(0, "rgba(110, 214, 111, 0.23)");
+          fog.addColorStop(0.55, "rgba(86, 167, 112, 0.13)");
+          fog.addColorStop(1, "rgba(86, 167, 112, 0)");
+          ctx.fillStyle = fog;
+          ctx.fillRect(bounds.x - 22, bounds.y - 12, bounds.width + 44, bounds.height + 24);
+
+          for (let index = 0; index < 8; index += 1) {
+            const progress = (time * 0.13 + index * 0.137) % 1;
+            const x = bounds.x + (index * 47 + time * (3 + index % 3)) % bounds.width;
+            const y = bounds.y + bounds.height * (0.25 + (index % 4) * 0.17) - progress * 12;
+            ctx.fillStyle = `rgba(174, 237, 129, ${(1 - progress) * 0.45})`;
+            ctx.beginPath();
+            ctx.arc(x, y, 1.4 + (index % 2), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          return;
+        }
+
+        const bounds = zone.bounds;
+        const centerX = bounds.x + bounds.width / 2;
+        const groundY = bounds.y + bounds.height;
+        const phase = this.getGasVentPhase(zone);
+        const warningPulse = (Math.sin(time * 8 + zone.phaseOffset) + 1) / 2;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(10, 14, 18, 0.78)";
+        ctx.beginPath();
+        ctx.ellipse(centerX, groundY - 2, bounds.width * 0.62, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = phase.warning
+          ? `rgba(247, 185, 87, ${0.42 + warningPulse * 0.48})`
+          : phase.active
+            ? "rgba(135, 231, 113, 0.8)"
+            : "rgba(130, 153, 126, 0.56)";
+        ctx.lineWidth = phase.warning ? 2 : 1.5;
+        ctx.beginPath();
+        ctx.ellipse(centerX, groundY - 2, bounds.width * 0.62, 7, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(144, 157, 136, 0.72)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(centerX - 10, groundY - 3);
+        ctx.lineTo(centerX + 10, groundY - 3);
+        ctx.moveTo(centerX, groundY - 7);
+        ctx.lineTo(centerX, groundY + 2);
+        ctx.stroke();
+
+        if (phase.warning) {
+          ctx.fillStyle = `rgba(241, 179, 78, ${0.55 + warningPulse * 0.4})`;
+          ctx.beginPath();
+          ctx.moveTo(centerX, bounds.y - 8);
+          ctx.lineTo(centerX - 7, bounds.y + 3);
+          ctx.lineTo(centerX + 7, bounds.y + 3);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#292015";
+          ctx.font = "bold 8px Consolas, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("!", centerX, bounds.y + 1);
+        } else if (phase.active) {
+          const progress = (phase.phase - phase.activeStart) / zone.activeDuration;
+          const cloud = ctx.createRadialGradient(centerX, bounds.y + 18, 2, centerX, bounds.y + 18, 48);
+          cloud.addColorStop(0, "rgba(153, 229, 103, 0.2)");
+          cloud.addColorStop(0.55, "rgba(114, 198, 104, 0.15)");
+          cloud.addColorStop(1, "rgba(118, 101, 156, 0)");
+          ctx.fillStyle = cloud;
+          ctx.fillRect(bounds.x - 20, bounds.y - 38, bounds.width + 40, 88);
+          for (let puff = 0; puff < 5; puff += 1) {
+            const rise = (progress * 54 + puff * 12) % 58;
+            const x = centerX + Math.sin(time * 2.8 + puff * 1.7 + zone.phaseOffset) * (8 + puff * 2);
+            const y = groundY - 10 - rise;
+            ctx.fillStyle = puff % 2 === 0
+              ? `rgba(139, 221, 110, ${0.38 * (1 - rise / 70)})`
+              : `rgba(148, 112, 173, ${0.3 * (1 - rise / 70)})`;
+            ctx.beginPath();
+            ctx.ellipse(x, y, 4 + puff * 0.4, 6 + puff * 0.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      });
+    }
+
+    drawDebug(ctx) {
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.font = "9px Consolas, monospace";
+      this.zones.forEach((zone) => {
+        const color = zone.kind === "fog" ? "#b687d6" : "#7de08e";
+        const { x, y, width, height } = zone.bounds;
+        ctx.strokeStyle = color;
+        ctx.fillStyle = `${color}22`;
+        ctx.fillRect(x, y, width, height);
+        ctx.strokeRect(x, y, width, height);
+        ctx.fillStyle = color;
+        ctx.fillText(zone.id, x, y - 5);
+      });
+      ctx.restore();
+    }
+  }
+
   const LEVELS = Object.freeze([
     { name: "Swamp Training", available: true, spawnX: 250, spawnY: 353 },
     { name: "Crocodile Territory", available: false, spawnX: 55, spawnY: 353 },
-    { name: "The Drowned Grove", available: false },
+    { name: "Poisonous Swamp", available: false, spawnX: 55, spawnY: 353 },
     { name: "Blackwater Fen", available: false },
     { name: "The Deep Wilds", available: false }
   ]);
@@ -2268,6 +2633,8 @@
       ctx.drawImage(this.layers[2], 0, 0);
       if (levelIndex === 1) {
         this.drawLevelTwoEnvironment(ctx, time);
+      } else if (levelIndex === 2) {
+        this.drawLevelThreeEnvironment(ctx, time);
       }
       this.drawLevelTerrain(ctx, levelIndex);
       this.drawWaterAnimations(ctx, time);
@@ -2275,12 +2642,17 @@
         this.drawTerrainHazards(ctx, time);
       } else if (levelIndex === 1) {
         this.drawLevelTwoHazards(ctx, time);
+      } else if (levelIndex === 2) {
+        this.drawLevelThreeHazards(ctx, time);
+        game.timedHazards.draw(ctx, time);
       }
       if (levelIndex === 1) {
         this.drawCrocodileWarningSigns(ctx, time);
       }
       this.drawExit(ctx, time, game);
-      this.drawVines(ctx, time);
+      if (levelIndex !== 2) {
+        this.drawVines(ctx, time);
+      }
       if (game.state !== GAME_STATE.MENU) {
         game.collectibles.drawItems(ctx, time);
       }
@@ -2288,11 +2660,11 @@
       game.enemies.forEach((enemy) => enemy.draw(ctx, time));
       ctx.drawImage(this.layers[3], 0, 0);
       this.drawLevelForeground(ctx, levelIndex);
-      this.drawSwayingGrass(ctx, time);
-      this.drawAtmosphericLighting(ctx, time);
-      this.drawFog(ctx, time);
-      this.drawDust(ctx, time);
-      this.drawFireflies(ctx, time);
+      this.drawSwayingGrass(ctx, time, levelIndex);
+      this.drawAtmosphericLighting(ctx, time, levelIndex);
+      this.drawFog(ctx, time, levelIndex);
+      this.drawDust(ctx, time, levelIndex);
+      this.drawFireflies(ctx, time, levelIndex);
       this.drawHazardMarkers(ctx, time, levelIndex);
       if (game.state !== GAME_STATE.MENU) {
         game.collectibles.drawEffects(ctx);
@@ -2300,6 +2672,7 @@
       game.collisions.drawDebug(ctx, this.player);
       if (game.collisions.debugEnabled) {
         game.enemies.forEach((enemy) => enemy.drawDebug(ctx));
+        game.timedHazards.drawDebug(ctx);
       }
 
       if (game.state !== GAME_STATE.MENU) {
@@ -2315,16 +2688,48 @@
       }
 
       const bounds = exit.bounds;
+      const colors = levelIndex === 0
+        ? {
+          glow: "rgba(186, 218, 124, 0.22)",
+          glowEdge: "rgba(186, 218, 124, 0)",
+          shadow: "rgba(185, 218, 126, 0.7)",
+          frame: "#b1bd79",
+          doorway: "rgba(22, 46, 31, 0.88)",
+          outline: "rgba(200, 220, 145, 0.75)",
+          platform: "#735c3a",
+          plank: "#a58a58"
+        }
+        : levelIndex === 2
+          ? {
+            glow: "rgba(146, 224, 112, 0.24)",
+            glowEdge: "rgba(146, 224, 112, 0)",
+            shadow: "rgba(142, 226, 109, 0.8)",
+            frame: "#9bd17f",
+            doorway: "rgba(23, 44, 37, 0.93)",
+            outline: "rgba(167, 224, 127, 0.85)",
+            platform: "#3d3839",
+            plank: "#8da56a"
+          }
+          : {
+            glow: "rgba(104, 198, 169, 0.24)",
+            glowEdge: "rgba(104, 198, 169, 0)",
+            shadow: "rgba(108, 205, 176, 0.75)",
+            frame: "#7ab5a0",
+            doorway: "rgba(18, 45, 43, 0.92)",
+            outline: "rgba(121, 198, 174, 0.82)",
+            platform: "#463c2b",
+            plank: "#8a7047"
+          };
       const glow = ctx.createRadialGradient(950, 424, 4, 950, 424, 82);
-      glow.addColorStop(0, levelIndex === 0 ? "rgba(186, 218, 124, 0.22)" : "rgba(104, 198, 169, 0.24)");
-      glow.addColorStop(1, levelIndex === 0 ? "rgba(186, 218, 124, 0)" : "rgba(104, 198, 169, 0)");
+      glow.addColorStop(0, colors.glow);
+      glow.addColorStop(1, colors.glowEdge);
       ctx.fillStyle = glow;
       ctx.fillRect(bounds.x - 26, bounds.y - 20, bounds.width + 52, bounds.height + 35);
 
       ctx.save();
-      ctx.shadowColor = levelIndex === 0 ? "rgba(185, 218, 126, 0.7)" : "rgba(108, 205, 176, 0.75)";
+      ctx.shadowColor = colors.shadow;
       ctx.shadowBlur = 12 + (Math.sin(time * 2.4) + 1) * 3;
-      ctx.strokeStyle = levelIndex === 0 ? "#b1bd79" : "#7ab5a0";
+      ctx.strokeStyle = colors.frame;
       ctx.lineWidth = 5;
       ctx.beginPath();
       ctx.moveTo(919, 470);
@@ -2336,9 +2741,9 @@
       ctx.stroke();
       ctx.shadowBlur = 0;
 
-      ctx.fillStyle = levelIndex === 0 ? "rgba(22, 46, 31, 0.88)" : "rgba(18, 45, 43, 0.92)";
+      ctx.fillStyle = colors.doorway;
       ctx.fillRect(927, 399, 46, 45);
-      ctx.strokeStyle = levelIndex === 0 ? "rgba(200, 220, 145, 0.75)" : "rgba(121, 198, 174, 0.82)";
+      ctx.strokeStyle = colors.outline;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(927.5, 399.5, 45, 44);
       ctx.fillStyle = "#e3e5b6";
@@ -2347,9 +2752,9 @@
       ctx.textBaseline = "middle";
       ctx.fillText("EXIT", 950, 421);
 
-      ctx.fillStyle = levelIndex === 0 ? "#735c3a" : "#463c2b";
+      ctx.fillStyle = colors.platform;
       ctx.fillRect(906, 463, 91, 8);
-      ctx.fillStyle = levelIndex === 0 ? "#a58a58" : "#8a7047";
+      ctx.fillStyle = colors.plank;
       for (let plank = 0; plank < 5; plank += 1) {
         ctx.fillRect(908 + plank * 18, 464 + (levelIndex === 1 && plank === 2 ? 2 : 0), 2, 6);
       }
@@ -2408,6 +2813,107 @@
       ctx.restore();
     }
 
+    drawLevelThreeEnvironment(ctx, time) {
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 8, 18, 0.48)";
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+      const water = ctx.createLinearGradient(0, 350, 0, 540);
+      water.addColorStop(0, "rgba(24, 49, 40, 0.28)");
+      water.addColorStop(0.45, "rgba(22, 38, 42, 0.74)");
+      water.addColorStop(1, "rgba(26, 21, 37, 0.88)");
+      ctx.fillStyle = water;
+      ctx.fillRect(0, 350, GAME_WIDTH, 190);
+
+      const glow = ctx.createRadialGradient(520, 322, 20, 520, 322, 430);
+      glow.addColorStop(0, "rgba(113, 169, 91, 0.16)");
+      glow.addColorStop(0.55, "rgba(86, 102, 91, 0.08)");
+      glow.addColorStop(1, "rgba(102, 63, 117, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 120, GAME_WIDTH, 430);
+
+      [
+        { x: 102, y: 430, rx: 120, ry: 23, color: "rgba(20, 48, 47, 0.78)" },
+        { x: 330, y: 445, rx: 112, ry: 18, color: "rgba(43, 35, 57, 0.84)" },
+        { x: 596, y: 430, rx: 122, ry: 22, color: "rgba(19, 47, 44, 0.82)" },
+        { x: 864, y: 445, rx: 128, ry: 25, color: "rgba(45, 31, 54, 0.84)" }
+      ].forEach((pool, index) => {
+        ctx.fillStyle = pool.color;
+        ctx.beginPath();
+        ctx.ellipse(pool.x, pool.y, pool.rx, pool.ry + Math.sin(time * 1.8 + index) * 1.5, 0.03, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(143, 201, 111, ${0.14 + (Math.sin(time * 1.5 + index) + 1) * 0.06})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(pool.x, pool.y, pool.rx * 0.72, pool.ry * 0.44, 0.03, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      [
+        { x: 62, scale: 0.84 },
+        { x: 188, scale: 0.57 },
+        { x: 365, scale: 0.72 },
+        { x: 600, scale: 0.62 },
+        { x: 855, scale: 0.77 },
+        { x: 966, scale: 0.86 }
+      ].forEach((tree, index) => {
+        this.drawDeadTree(ctx, tree.x, 403 + (index % 2) * 17, tree.scale, time + index);
+      });
+
+      const floatingMist = ctx.createLinearGradient(0, 260, 0, 455);
+      floatingMist.addColorStop(0, "rgba(117, 169, 109, 0)");
+      floatingMist.addColorStop(0.52, "rgba(115, 171, 106, 0.14)");
+      floatingMist.addColorStop(1, "rgba(115, 171, 106, 0)");
+      ctx.fillStyle = floatingMist;
+      ctx.fillRect(0, 260, GAME_WIDTH, 195);
+
+      for (let index = 0; index < 18; index += 1) {
+        const x = (index * 71 + time * (4 + index % 4 * 2)) % GAME_WIDTH;
+        const y = 250 + (index * 53) % 230 + Math.sin(time * 0.9 + index) * 6;
+        const alpha = 0.2 + (Math.sin(time * 2 + index * 0.7) + 1) * 0.12;
+        ctx.fillStyle = index % 3 === 0
+          ? `rgba(190, 133, 207, ${alpha})`
+          : `rgba(170, 230, 117, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 1 + index % 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawDeadTree(ctx, x, baseY, scale, time) {
+      const sway = Math.sin(time * 0.16 + x) * 1.5;
+      ctx.save();
+      ctx.translate(x + sway, baseY);
+      ctx.scale(scale, scale);
+      ctx.strokeStyle = "#202a2a";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 17;
+      ctx.beginPath();
+      ctx.moveTo(-2, 8);
+      ctx.quadraticCurveTo(8, -82, -4, -188);
+      ctx.moveTo(0, -102);
+      ctx.quadraticCurveTo(-35, -136, -66, -178);
+      ctx.moveTo(1, -119);
+      ctx.quadraticCurveTo(32, -142, 49, -188);
+      ctx.moveTo(-1, -157);
+      ctx.quadraticCurveTo(-25, -188, -28, -218);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(108, 128, 99, 0.46)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(3, -18);
+      ctx.quadraticCurveTo(9, -91, 2, -158);
+      ctx.moveTo(-8, -101);
+      ctx.lineTo(-44, -149);
+      ctx.moveTo(9, -123);
+      ctx.lineTo(39, -164);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     drawLevelTerrain(ctx, levelIndex) {
       if (levelIndex === 0) {
         TRAIL_BOULDERS.forEach((boulder) => this.drawStone(ctx, boulder.x, boulder.y, boulder.size));
@@ -2432,6 +2938,11 @@
           ctx.stroke();
         });
         ctx.restore();
+        return;
+      }
+
+      if (levelIndex === 2) {
+        this.drawStone(ctx, 672, 463, 0.98);
       }
     }
 
@@ -2450,6 +2961,10 @@
         this.drawFallenLog(ctx, 250, 466, 330, 451, 0.72);
         this.drawBrokenPlatform(ctx, 640, 430, 70, 40);
         this.drawFallenLog(ctx, 840, 450, 920, 438, 0.78);
+      } else if (levelIndex === 2) {
+        this.drawFallenLog(ctx, 221, 467, 274, 442, 0.56);
+        this.drawBrokenPlatform(ctx, 470, 425, 66, 45);
+        this.drawFallenLog(ctx, 841, 469, 905, 439, 0.62);
       }
     }
 
@@ -2586,16 +3101,16 @@
       ctx.restore();
     }
 
-    drawFog(ctx, time) {
+    drawFog(ctx, time, levelIndex) {
       ctx.save();
       for (let i = 0; i < 4; i += 1) {
         const x = ((time * (5 + i * 1.7) + i * 340) % 1420) - 210;
         const y = 218 + i * 77 + Math.sin(time * 0.16 + i * 1.4) * 15;
         const radius = 180 + (i % 2) * 55;
         const fog = ctx.createRadialGradient(x, y, 4, x, y, radius);
-        fog.addColorStop(0, "rgba(194, 205, 166, 0.075)");
-        fog.addColorStop(0.56, "rgba(174, 193, 157, 0.035)");
-        fog.addColorStop(1, "rgba(174, 193, 157, 0)");
+        fog.addColorStop(0, levelIndex === 2 ? "rgba(153, 183, 142, 0.07)" : "rgba(194, 205, 166, 0.075)");
+        fog.addColorStop(0.56, levelIndex === 2 ? "rgba(143, 126, 164, 0.045)" : "rgba(174, 193, 157, 0.035)");
+        fog.addColorStop(1, levelIndex === 2 ? "rgba(143, 126, 164, 0)" : "rgba(174, 193, 157, 0)");
         ctx.fillStyle = fog;
         ctx.fillRect(x - radius, y - 68, radius * 2, 136);
       }
@@ -3312,6 +3827,67 @@
       ctx.restore();
     }
 
+    drawLevelThreeHazards(ctx, time) {
+      ctx.save();
+      LEVEL_THREE_HAZARDS.forEach((hazard, index) => {
+        const bounds = hazard.bounds;
+        const centerX = bounds.x + bounds.width / 2;
+        const centerY = bounds.y + bounds.height / 2;
+        if (hazard.visual === "toxic-water") {
+          const glow = ctx.createRadialGradient(centerX, centerY, 2, centerX, centerY, 52);
+          glow.addColorStop(0, "rgba(133, 216, 105, 0.3)");
+          glow.addColorStop(0.55, "rgba(112, 145, 98, 0.16)");
+          glow.addColorStop(1, "rgba(120, 89, 153, 0)");
+          ctx.fillStyle = glow;
+          ctx.fillRect(bounds.x - 26, bounds.y - 26, bounds.width + 52, bounds.height + 38);
+          ctx.fillStyle = "rgba(24, 48, 47, 0.94)";
+          ctx.beginPath();
+          ctx.ellipse(centerX, centerY, bounds.width * 0.72, bounds.height * 0.72, 0.04, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `rgba(154, 225, 119, ${0.38 + (Math.sin(time * 2.4 + index) + 1) * 0.12})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(centerX, centerY, bounds.width * 0.48, bounds.height * 0.34, 0.04, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let bubble = 0; bubble < 4; bubble += 1) {
+            const progress = (time * 0.26 + index * 0.2 + bubble * 0.27) % 1;
+            const x = centerX + (bubble - 1.5) * bounds.width * 0.2;
+            const y = bounds.y + bounds.height - progress * (bounds.height + 11);
+            ctx.strokeStyle = `rgba(183, 238, 141, ${(1 - progress) * 0.78})`;
+            ctx.beginPath();
+            ctx.arc(x + Math.sin(time + bubble) * 2, y, 1.4 + progress * 1.7, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (hazard.visual === "toxic-mud") {
+          ctx.fillStyle = "rgba(30, 34, 32, 0.94)";
+          ctx.beginPath();
+          ctx.ellipse(centerX, centerY, bounds.width * 0.78, bounds.height * 0.72, -0.04, 0, Math.PI * 2);
+          ctx.fill();
+          const ripple = (time * 0.2 + index * 0.19) % 1;
+          ctx.strokeStyle = `rgba(156, 183, 111, ${(1 - ripple) * 0.52})`;
+          ctx.beginPath();
+          ctx.ellipse(centerX, centerY, 4 + ripple * 22, 2 + ripple * 5, -0.04, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (hazard.visual === "toxic-plant") {
+          const plantGlow = ctx.createRadialGradient(centerX, bounds.y + 24, 3, centerX, bounds.y + 24, 54);
+          plantGlow.addColorStop(0, "rgba(146, 221, 100, 0.3)");
+          plantGlow.addColorStop(0.58, "rgba(123, 108, 159, 0.15)");
+          plantGlow.addColorStop(1, "rgba(123, 108, 159, 0)");
+          ctx.fillStyle = plantGlow;
+          ctx.fillRect(bounds.x - 25, bounds.y - 15, bounds.width + 50, bounds.height + 24);
+          this.drawToxicPlant(ctx, centerX, bounds.y + bounds.height);
+          for (let particle = 0; particle < 3; particle += 1) {
+            const float = (time * 0.38 + particle * 0.31 + index * 0.17) % 1;
+            ctx.fillStyle = `rgba(184, 232, 127, ${(1 - float) * 0.52})`;
+            ctx.beginPath();
+            ctx.arc(centerX + (particle - 1) * 11, bounds.y + bounds.height - float * 58, 1.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      });
+      ctx.restore();
+    }
+
     drawThornyBush(ctx, x, y) {
       ctx.save();
       ctx.fillStyle = "rgba(15, 24, 16, 0.45)";
@@ -3389,7 +3965,9 @@
         ? TERRAIN_HAZARDS
         : levelIndex === 1
           ? LEVEL_TWO_HAZARDS
-          : [];
+          : levelIndex === 2
+            ? LEVEL_THREE_HAZARDS
+            : [];
       hazards.forEach((hazard, index) => {
         const bounds = hazard.bounds;
         const x = bounds.x + bounds.width / 2;
@@ -3500,22 +4078,26 @@
       ctx.restore();
     }
 
-    drawAtmosphericLighting(ctx, time) {
+    drawAtmosphericLighting(ctx, time, levelIndex) {
       const pulse = 0.75 + (Math.sin(time * 0.24) + 1) * 0.08;
       const glow = ctx.createRadialGradient(509, 237, 25, 509, 237, 480);
-      glow.addColorStop(0, `rgba(191, 194, 132, ${0.08 * pulse})`);
-      glow.addColorStop(0.62, "rgba(125, 150, 104, 0.035)");
-      glow.addColorStop(1, "rgba(9, 20, 15, 0.12)");
+      glow.addColorStop(0, levelIndex === 2
+        ? `rgba(152, 191, 117, ${0.07 * pulse})`
+        : `rgba(191, 194, 132, ${0.08 * pulse})`);
+      glow.addColorStop(0.62, levelIndex === 2 ? "rgba(133, 100, 153, 0.04)" : "rgba(125, 150, 104, 0.035)");
+      glow.addColorStop(1, levelIndex === 2 ? "rgba(12, 8, 21, 0.2)" : "rgba(9, 20, 15, 0.12)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     }
 
-    drawDust(ctx, time) {
+    drawDust(ctx, time, levelIndex) {
       ctx.save();
       this.dustParticles.forEach((particle) => {
         const shimmer = 0.18 + (Math.sin(time * 1.1 + particle.phase) + 1) * 0.1;
         const x = particle.x + Math.sin(time * 0.22 + particle.phase) * 5;
-        ctx.fillStyle = `rgba(221, 218, 168, ${shimmer})`;
+        ctx.fillStyle = levelIndex === 2
+          ? `rgba(165, 217, 134, ${shimmer})`
+          : `rgba(221, 218, 168, ${shimmer})`;
         ctx.beginPath();
         ctx.arc(x, particle.y, particle.size, 0, Math.PI * 2);
         ctx.fill();
@@ -3527,18 +4109,21 @@
       this.player.draw(ctx);
     }
 
-    drawFireflies(ctx, time) {
+    drawFireflies(ctx, time, levelIndex) {
       this.fireflies.forEach((fly) => {
         const pulse = (Math.sin(time * 2 + fly.phase) + 1) / 2;
         const radius = 1.2 + pulse * 1.2;
         const x = fly.x + Math.sin(time * 0.28 + fly.phase) * 5;
         const y = fly.y + Math.sin(time + fly.phase) * 4;
         const glow = ctx.createRadialGradient(x, y, 0, x, y, radius * 5);
-        glow.addColorStop(0, `rgba(224, 233, 152, ${0.2 + pulse * 0.22})`);
-        glow.addColorStop(1, "rgba(224, 233, 152, 0)");
+        const color = levelIndex === 2 ? "164, 231, 137" : "224, 233, 152";
+        glow.addColorStop(0, `rgba(${color}, ${0.2 + pulse * 0.22})`);
+        glow.addColorStop(1, `rgba(${color}, 0)`);
         ctx.fillStyle = glow;
         ctx.fillRect(x - radius * 5, y - radius * 5, radius * 10, radius * 10);
-        ctx.fillStyle = `rgba(235, 239, 177, ${0.4 + pulse * 0.5})`;
+        ctx.fillStyle = levelIndex === 2
+          ? `rgba(192, 240, 156, ${0.4 + pulse * 0.5})`
+          : `rgba(235, 239, 177, ${0.4 + pulse * 0.5})`;
         ctx.beginPath();
         ctx.arc(x, y, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -3582,8 +4167,10 @@
         ? "REACH THE EXIT"
         : game.levels.currentIndex === 1
           ? "MISSION: SURVIVE THE CROCODILE TERRITORY!"
-          : "SURVIVE THE WILDS";
-      ctx.font = `${game.levels.currentIndex === 1 ? 10 : 14}px 'DM Mono', Consolas, monospace`;
+          : game.levels.currentIndex === 2
+            ? "MISSION: ESCAPE THE POISONOUS SWAMP!"
+            : "SURVIVE THE WILDS";
+      ctx.font = `${game.levels.currentIndex === 1 || game.levels.currentIndex === 2 ? 10 : 14}px 'DM Mono', Consolas, monospace`;
       ctx.fillStyle = "#e0e5d6";
       ctx.fillText(objective, 423, 56);
 
@@ -3766,6 +4353,8 @@
       this.levels = new LevelManager(LEVELS);
       this.renderer = new SwampRenderer(this.context);
       this.collisions = new CollisionManager();
+      this.timedHazards = new LevelHazardManager();
+      this.timedHazards.configureLevel(this.levels.currentIndex);
       this.collectibles = new CollectibleManager(this.collisions);
       this.audio = new AudioManager();
       this.state = GAME_STATE.MENU;
@@ -3831,6 +4420,7 @@
         this.enemies.forEach((enemy) => {
           enemy.update(deltaTime, this.renderer.player, this.collisions, this);
         });
+        this.timedHazards.update(deltaTime, this.renderer.player, this);
         const exit = LEVEL_EXITS[this.levels.currentIndex];
         if (this.state === GAME_STATE.PLAYING
           && exit
@@ -4038,6 +4628,7 @@
 
     loadLevel(index, resetScore) {
       this.collisions.configureLevel(index);
+      this.timedHazards.configureLevel(index);
       this.configureEnemiesForLevel(index);
       this.collectibles.configureLevel(index);
       if (resetScore) {
@@ -4175,8 +4766,10 @@
         ? LEVEL_ONE_TUTORIAL
         : levelIndex === 1
           ? LEVEL_TWO_BRIEFING
-          : [];
-      this.tutorialIsBriefing = levelIndex === 1;
+          : levelIndex === 2
+            ? LEVEL_THREE_BRIEFING
+            : [];
+      this.tutorialIsBriefing = levelIndex === 1 || levelIndex === 2;
       this.tutorialActive = this.tutorialSteps.length > 0;
       this.tutorialStep = 0;
       if (this.tutorialActive) {
@@ -4244,7 +4837,14 @@
             titleEmphasis: "territory.",
             coordinates: "CROCODILE TERRITORY"
           }
-          : {
+          : level.name === "Poisonous Swamp"
+            ? {
+              eyebrow: "POISONOUS SWAMP",
+              titleLead: "Into the",
+              titleEmphasis: "toxic wilds.",
+              coordinates: "POISONOUS SWAMP"
+            }
+            : {
             eyebrow: level.name.toUpperCase(),
             titleLead: "The wilds",
             titleEmphasis: "await.",
@@ -4279,6 +4879,8 @@
       }
 
       const isCrocodileTerritory = this.levels.currentIndex === 1;
+      const isPoisonousSwamp = this.levels.currentIndex === 2;
+      const isSpecialCompletion = isCrocodileTerritory || isPoisonousSwamp;
       const overlayCopy = {
         [GAME_STATE.PAUSED]: {
           kicker: "TAKE A BREATHER",
@@ -4293,17 +4895,23 @@
           hint: "<kbd>ENTER</kbd> TO RESUME <span>·</span> <kbd>ESC</kbd> TO CONTINUE"
         },
         [GAME_STATE.LEVEL_COMPLETE]: {
-          kicker: isCrocodileTerritory ? "CROCODILE TERRITORY SECURED" : "SWAMP TRAINING",
+          kicker: isCrocodileTerritory
+            ? "CROCODILE TERRITORY SECURED"
+            : isPoisonousSwamp
+              ? "POISONOUS SWAMP ESCAPED"
+              : "SWAMP TRAINING",
           title: `LEVEL ${this.levels.number} <em>COMPLETED!</em>`,
           copy: isCrocodileTerritory
             ? `Final score: ${this.score}. You survived the crocodile territory and reached the exit. The marsh is yours - for now.`
-            : `Final score: ${this.score}. You survived the swamp and reached the exit.`,
-          button: isCrocodileTerritory ? "CONTINUE TO LEVEL 3" : "CONTINUE",
+            : isPoisonousSwamp
+              ? `Final score: ${this.score}. You escaped the poisonous swamp and survived its toxic hazards.`
+              : `Final score: ${this.score}. You survived the swamp and reached the exit.`,
+          button: isSpecialCompletion ? `CONTINUE TO LEVEL ${this.levels.number + 1}` : "CONTINUE",
           action: "next",
-          secondary: isCrocodileTerritory ? "REPLAY LEVEL 2" : "Return to title",
-          secondaryAction: isCrocodileTerritory ? "replay" : "menu",
-          tertiary: isCrocodileTerritory ? "MAIN MENU" : null,
-          tertiaryAction: isCrocodileTerritory ? "menu" : null,
+          secondary: isSpecialCompletion ? `REPLAY LEVEL ${this.levels.number}` : "Return to title",
+          secondaryAction: isSpecialCompletion ? "replay" : "menu",
+          tertiary: isSpecialCompletion ? "MAIN MENU" : null,
+          tertiaryAction: isSpecialCompletion ? "menu" : null,
           hint: "EXPEDITION PROGRESS SAVED"
         },
         [GAME_STATE.GAME_OVER]: {

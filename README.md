@@ -33,6 +33,8 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Reaching the Level 1 gate displays the completion screen and final score, then unlocks only Level 2. Restart Level is available from the pause screen.
 - Added playable Level 2, **Crocodile Territory**, with its own safe start, short briefing, darker environment, warning signs, two configurable crocodiles, dangerous terrain, and a distinct exit.
 - Level 2 includes one health herb, one stamina fruit, three survival coins, one supply box, and an exit screen with Continue to Level 3, Replay Level 2, and Main Menu actions. Level 3 unlocks only after completing Level 2.
+- Added playable Level 3, **Poisonous Swamp**, with a toxic green-and-purple environment, animated poisonous pools and plants, drifting toxic fog, timed warning/active gas vents, broken bridges, and one crocodile.
+- Level 3 includes one health herb, two stamina fruits, three survival coins, and one supply box. Fog and active gas exposure use controlled damage intervals and the existing health/game-over system; Level 4 unlocks only after reaching the exit.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Level 1 starts unlocked, and each completed level unlocks only the next one.
 - Keyboard controls reference and Escape navigation between menu panels.
@@ -65,7 +67,7 @@ swampSurvivalGame.healPlayer(10);
 swampSurvivalGame.takePlayerDamage(100); // game over
 ```
 
-The reusable damage API is ready for future hazards and enemies. Levels 3–5 remain progression scaffolds for future phases.
+The reusable damage API is ready for future hazards and enemies. Levels 4–5 remain progression scaffolds for future phases.
 
 Collision objects can be added from the browser console while playing. This places a strong hazard directly on the player's current hitbox; it damages once on contact and can be removed afterward:
 
@@ -95,6 +97,8 @@ Collect the two herbs for up to 20 health each, the two stamina fruits for up to
 Reach the glowing **EXIT** gate at the far right to see **LEVEL 1 COMPLETED!** and the final score. Choose **Continue** to start Level 2; only that next level is unlocked. Press **Escape** and choose **Restart level** to restart Level 1, resetting player stats, score, enemies, and collectibles. Press **F3** to inspect collision boxes, including the exit.
 
 To try Level 2, complete Level 1 and choose **Continue**, or open Level Select after Level 2 has been unlocked. The Level 2 briefing warns about the crocodiles and can be dismissed while gameplay continues. Cross the causeway, avoid the crocodiles and marked poisonous water, mud, thorns, and toxic plant, and collect supplies if needed. The gate at the far right completes the level and unlocks Level 3. Use **Replay Level 2** to reset the player, health, stamina, score, crocodiles, hazards, and collectibles; **Main Menu** returns to the title. Press **F3** to inspect the Level 2 collision boxes and crocodile detection ranges.
+
+To try Level 3, complete Level 2 and choose **Continue to Level 3**. The briefing warns about toxic zones and can be dismissed while gameplay continues. Toxic water, plants, and mud use the shared contact-hazard system. Fog drains health at intervals while you remain inside it. Watch the gas-vent warning marker, move clear before the vent activates, and cross only after the gas dissipates. The crocodile patrols the eastern path; jump or run away if it starts chasing. Collect the herb, fruits, coins, and supply box along the route, then reach the exit to complete the level and unlock only Level 4. **Replay Level 3** resets player stats, score, crocodile, collectibles, and vent timing; **Main Menu** returns to the title. Press **F3** to inspect collision boxes, timed-hazard zones, and the crocodile detection radius. To verify game over, use `swampSurvivalGame.takePlayerDamage(100)` while playing.
 
 ## Project structure
 
