@@ -31,8 +31,10 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Completed Level 1, **Swamp Training**, with a safe left-side starting point, a dismissible step-by-step tutorial, a visible exit gate, and an exit objective.
 - Level 1 includes two health herbs, two stamina fruits, three survival coins, a supply box, beginner-friendly hazards and obstacles, and a slower crocodile positioned away from the starting area.
 - Reaching the Level 1 gate displays the completion screen and final score, then unlocks only Level 2. Restart Level is available from the pause screen.
+- Added playable Level 2, **Crocodile Territory**, with its own safe start, short briefing, darker environment, warning signs, two configurable crocodiles, dangerous terrain, and a distinct exit.
+- Level 2 includes one health herb, one stamina fruit, three survival coins, one supply box, and an exit screen with Continue to Level 3, Replay Level 2, and Main Menu actions. Level 3 unlocks only after completing Level 2.
 - Start Game, Level Select, How to Play, and Settings navigation.
-- Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
+- Five level-selection cards; Level 1 starts unlocked, and each completed level unlocks only the next one.
 - Keyboard controls reference and Escape navigation between menu panels.
 - Working sound and music toggles plus master volume, using generated Web Audio sounds.
 - Central game states: `MENU`, `PLAYING`, `PAUSED`, `LEVEL_COMPLETE`, and `GAME_OVER`.
@@ -63,7 +65,7 @@ swampSurvivalGame.healPlayer(10);
 swampSurvivalGame.takePlayerDamage(100); // game over
 ```
 
-The reusable damage API is ready for future hazards and enemies. Levels 2–5 remain progression scaffolds for future phases.
+The reusable damage API is ready for future hazards and enemies. Levels 3–5 remain progression scaffolds for future phases.
 
 Collision objects can be added from the browser console while playing. This places a strong hazard directly on the player's current hitbox; it damages once on contact and can be removed afterward:
 
@@ -91,6 +93,8 @@ To test Level 1, choose **Start Game** or select **Swamp Training** from Level S
 Collect the two herbs for up to 20 health each, the two stamina fruits for up to 25 stamina each, the three coins for 10 score each, and the supply box for 15 health and 15 stamina. The items are spread along the trail and disappear after collection. Rewards are capped at 100 health or stamina.
 
 Reach the glowing **EXIT** gate at the far right to see **LEVEL 1 COMPLETED!** and the final score. Choose **Continue** to start Level 2; only that next level is unlocked. Press **Escape** and choose **Restart level** to restart Level 1, resetting player stats, score, enemies, and collectibles. Press **F3** to inspect collision boxes, including the exit.
+
+To try Level 2, complete Level 1 and choose **Continue**, or open Level Select after Level 2 has been unlocked. The Level 2 briefing warns about the crocodiles and can be dismissed while gameplay continues. Cross the causeway, avoid the crocodiles and marked poisonous water, mud, thorns, and toxic plant, and collect supplies if needed. The gate at the far right completes the level and unlocks Level 3. Use **Replay Level 2** to reset the player, health, stamina, score, crocodiles, hazards, and collectibles; **Main Menu** returns to the title. Press **F3** to inspect the Level 2 collision boxes and crocodile detection ranges.
 
 ## Project structure
 
