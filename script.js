@@ -15,12 +15,17 @@
   const LEVEL_FOUR_EXIT = Object.freeze({
     bounds: Object.freeze({ x: 900, y: 350, width: 96, height: 125 })
   });
+  const LEVEL_FIVE_EXIT = Object.freeze({
+    bounds: Object.freeze({ x: 900, y: 350, width: 96, height: 125 })
+  });
   const LEVEL_EXITS = Object.freeze([
     LEVEL_ONE_EXIT,
     LEVEL_TWO_EXIT,
     LEVEL_THREE_EXIT,
-    LEVEL_FOUR_EXIT
+    LEVEL_FOUR_EXIT,
+    LEVEL_FIVE_EXIT
   ]);
+  const PROGRESS_STORAGE_KEY = "swamp-survival-progress-v1";
   const EMPTY_KEYS = new Set();
   const GAME_STATE = Object.freeze({
     MENU: "MENU",
@@ -379,6 +384,113 @@
       phaseOffset: 3.1
     })
   ]);
+  const LEVEL_FIVE_SOLIDS = Object.freeze([
+    Object.freeze({
+      id: "ultimate-swamp-fallen-trunk-west",
+      bounds: Object.freeze({ x: 210, y: 436, width: 58, height: 35 })
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-ruin-stone",
+      bounds: Object.freeze({ x: 430, y: 435, width: 62, height: 36 })
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-rock-path",
+      bounds: Object.freeze({ x: 670, y: 438, width: 55, height: 33 })
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-guardian-pillar",
+      bounds: Object.freeze({ x: 935, y: 430, width: 42, height: 41 })
+    })
+  ]);
+  const LEVEL_FIVE_HAZARDS = Object.freeze([
+    Object.freeze({
+      id: "ultimate-swamp-poison-water",
+      type: "normalHazard",
+      damage: 12,
+      warning: "TOXIC WATER! FIND THE STONE PATH!",
+      visual: "toxic-water",
+      bounds: Object.freeze({ x: 300, y: 450, width: 48, height: 19 })
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-thorns",
+      type: "normalHazard",
+      damage: 14,
+      warning: "DANGER! POISON THORNS",
+      visual: "thorns",
+      bounds: Object.freeze({ x: 500, y: 428, width: 38, height: 41 })
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-deep-mud",
+      type: "normalHazard",
+      damage: 16,
+      warning: "DANGER! DEEP SWAMP MUD",
+      visual: "deep-mud",
+      bounds: Object.freeze({ x: 625, y: 450, width: 42, height: 19 })
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-toxic-plant",
+      type: "strongHazard",
+      damage: 20,
+      warning: "TOXIC BLOOM! KEEP YOUR DISTANCE",
+      visual: "toxic-plant",
+      bounds: Object.freeze({ x: 750, y: 410, width: 42, height: 59 })
+    })
+  ]);
+  const LEVEL_FIVE_TRAPS = Object.freeze([
+    Object.freeze({
+      id: "ultimate-swamp-toxic-fog",
+      kind: "fog",
+      damage: 6,
+      damageInterval: 1.8,
+      warning: "TOXIC FOG! MOVE TO CLEAR AIR!",
+      bounds: Object.freeze({ x: 350, y: 315, width: 108, height: 154 })
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-gas-vent",
+      kind: "gas-vent",
+      damage: 12,
+      damageInterval: 1.2,
+      warning: "GAS VENT WARNING! MOVE!",
+      bounds: Object.freeze({ x: 548, y: 412, width: 48, height: 58 }),
+      cycleDuration: 6.2,
+      warningDuration: 1.5,
+      activeDuration: 1.7,
+      phaseOffset: 0.6
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-spikes",
+      kind: "spikes",
+      damage: 18,
+      damageInterval: 1.6,
+      warning: "SPIKES AHEAD! WAIT OR JUMP!",
+      bounds: Object.freeze({ x: 604, y: 432, width: 48, height: 38 }),
+      warningBounds: Object.freeze({ x: 536, y: 330, width: 184, height: 140 }),
+      cycleDuration: 5.8,
+      warningDuration: 1.4,
+      activeDuration: 1.2,
+      phaseOffset: 2.2
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-falling-branch",
+      kind: "falling-branch",
+      damage: 20,
+      warning: "ANCIENT BRANCH FALLING! DODGE!",
+      bounds: Object.freeze({ x: 698, y: 395, width: 76, height: 45 }),
+      triggerBounds: Object.freeze({ x: 638, y: 300, width: 205, height: 170 }),
+      fallStartY: 252,
+      warningDuration: 1.25,
+      fallDuration: 0.5,
+      restDuration: 8
+    }),
+    Object.freeze({
+      id: "ultimate-swamp-hidden-pitfall",
+      kind: "pitfall",
+      damage: 12,
+      damageInterval: 1.8,
+      warning: "HIDDEN PITFALL! KEEP MOVING!",
+      bounds: Object.freeze({ x: 812, y: 450, width: 45, height: 19 })
+    })
+  ]);
   const [
     THORNY_BUSH_HAZARD,
     POISONOUS_WATER_HAZARD,
@@ -482,7 +594,62 @@
         damage: 18
       })
     ]),
-    Object.freeze([])
+    Object.freeze([
+      Object.freeze({
+        id: "ultimate-swamp-crocodile-west",
+        x: 275,
+        y: 382,
+        patrolMin: 270,
+        patrolMax: 330,
+        patrolSpeed: 31,
+        chaseSpeed: 78,
+        detectionRadius: 155,
+        loseRadius: 260,
+        attackRange: 52,
+        damage: 20
+      }),
+      Object.freeze({
+        id: "ultimate-swamp-crocodile-ruins",
+        x: 500,
+        y: 382,
+        patrolMin: 500,
+        patrolMax: 560,
+        patrolSpeed: 28,
+        chaseSpeed: 74,
+        detectionRadius: 165,
+        loseRadius: 275,
+        attackRange: 52,
+        damage: 20
+      }),
+      Object.freeze({
+        id: "ultimate-swamp-crocodile-eastern-bank",
+        x: 650,
+        y: 382,
+        patrolMin: 645,
+        patrolMax: 700,
+        patrolSpeed: 30,
+        chaseSpeed: 76,
+        detectionRadius: 170,
+        loseRadius: 285,
+        attackRange: 54,
+        damage: 22
+      }),
+      Object.freeze({
+        id: "ancient-swamp-guardian",
+        type: "swamp-guardian",
+        x: 745,
+        y: 355,
+        patrolMin: 730,
+        patrolMax: 810,
+        patrolSpeed: 20,
+        chaseSpeed: 56,
+        detectionRadius: 195,
+        loseRadius: 320,
+        attackRange: 170,
+        damage: 24,
+        maxHealth: 150
+      })
+    ])
   ]);
   const COLLECTIBLE_TYPE = Object.freeze({
     HEALTH_HERB: "health-herb",
@@ -740,7 +907,64 @@
         height: 34
       })
     ]),
-    Object.freeze([])
+    Object.freeze([
+      Object.freeze({
+        id: "health-herb-ultimate-swamp",
+        type: COLLECTIBLE_TYPE.HEALTH_HERB,
+        x: 145,
+        y: 414,
+        width: 28,
+        height: 34
+      }),
+      Object.freeze({
+        id: "stamina-fruit-ultimate-swamp",
+        type: COLLECTIBLE_TYPE.STAMINA_FRUIT,
+        x: 385,
+        y: 414,
+        width: 30,
+        height: 34
+      }),
+      Object.freeze({
+        id: "survival-coin-ultimate-swamp-west",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 180,
+        y: 414,
+        width: 24,
+        height: 30
+      }),
+      Object.freeze({
+        id: "survival-coin-ultimate-swamp-mid-west",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 465,
+        y: 398,
+        width: 24,
+        height: 30
+      }),
+      Object.freeze({
+        id: "survival-coin-ultimate-swamp-mid-east",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 615,
+        y: 398,
+        width: 24,
+        height: 30
+      }),
+      Object.freeze({
+        id: "survival-coin-ultimate-swamp-east",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 790,
+        y: 414,
+        width: 24,
+        height: 30
+      }),
+      Object.freeze({
+        id: "supply-box-ultimate-swamp",
+        type: COLLECTIBLE_TYPE.SUPPLY_BOX,
+        x: 560,
+        y: 414,
+        width: 30,
+        height: 34
+      })
+    ])
   ]);
   const LEVEL_ONE_TUTORIAL = Object.freeze([
     Object.freeze({
@@ -783,6 +1007,13 @@
       title: "LEVEL 4 - THE FORGOTTEN FOREST",
       message: "EXPLORE THE FOREST, AVOID ITS TRAPS AND FIND THE EXIT!",
       controls: "DANGER! THE FOREST HIDES MANY SECRETS!"
+    })
+  ]);
+  const LEVEL_FIVE_BRIEFING = Object.freeze([
+    Object.freeze({
+      title: "LEVEL 5 - ULTIMATE SURVIVAL",
+      message: "SURVIVE THE FINAL SWAMP CHALLENGE!",
+      controls: "THIS IS YOUR FINAL TEST. GOOD LUCK!"
     })
   ]);
 
@@ -895,6 +1126,8 @@
             ? LEVEL_THREE_SOLIDS
             : levelIndex === 3
               ? LEVEL_FOUR_SOLIDS
+              : levelIndex === 4
+                ? LEVEL_FIVE_SOLIDS
             : [];
       const hazards = levelIndex === 0
         ? TERRAIN_HAZARDS
@@ -904,6 +1137,8 @@
             ? LEVEL_THREE_HAZARDS
             : levelIndex === 3
               ? LEVEL_FOUR_HAZARDS
+              : levelIndex === 4
+                ? LEVEL_FIVE_HAZARDS
             : [];
 
       solids.forEach((solid) => {
@@ -1142,6 +1377,8 @@
         ? LEVEL_THREE_TIMED_HAZARDS
         : levelIndex === 3
           ? LEVEL_FOUR_TRAPS
+          : levelIndex === 4
+            ? LEVEL_FIVE_TRAPS
           : [];
       this.zones = configs.map((config) => ({
           ...config,
@@ -1525,13 +1762,52 @@
     { name: "Crocodile Territory", available: false, spawnX: 55, spawnY: 353 },
     { name: "Poisonous Swamp", available: false, spawnX: 55, spawnY: 353 },
     { name: "The Forgotten Forest", available: false, spawnX: 55, spawnY: 353 },
-    { name: "The Deep Wilds", available: false }
+    { name: "Ultimate Survival", available: false, spawnX: 55, spawnY: 353 }
   ]);
+
+  function loadSavedProgress(levelCount) {
+    let serialized;
+    try {
+      serialized = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    } catch (error) {
+      if (!(error instanceof DOMException)
+        || !["SecurityError", "QuotaExceededError"].includes(error.name)) {
+        throw error;
+      }
+      console.warn("Swamp Survival could not read saved progress.", error);
+      return [];
+    }
+
+    if (!serialized) {
+      return [];
+    }
+
+    let savedProgress;
+    try {
+      savedProgress = JSON.parse(serialized);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) {
+        throw error;
+      }
+      console.warn("Swamp Survival found invalid saved progress.", error);
+      return [];
+    }
+
+    if (!savedProgress || !Array.isArray(savedProgress.completedLevels)) {
+      console.warn("Swamp Survival found invalid saved progress.");
+      return [];
+    }
+
+    return savedProgress.completedLevels.filter((index) => (
+      Number.isInteger(index) && index >= 0 && index < levelCount
+    ));
+  }
 
   class LevelManager {
     constructor(levels) {
       this.levels = levels;
       this.currentIndex = 0;
+      this.completedLevels = new Set(loadSavedProgress(levels.length));
       this.unlockedLevels = new Set(
         levels.reduce((unlocked, level, index) => {
           if (level.available) {
@@ -1540,6 +1816,12 @@
           return unlocked;
         }, [])
       );
+      this.completedLevels.forEach((index) => {
+        this.unlockedLevels.add(index);
+        if (index + 1 < levels.length) {
+          this.unlockedLevels.add(index + 1);
+        }
+      });
     }
 
     get current() {
@@ -1554,12 +1836,51 @@
       return this.unlockedLevels.has(index);
     }
 
+    isCompleted(index) {
+      return this.completedLevels.has(index);
+    }
+
     unlock(index) {
       if (!Number.isInteger(index) || index < 0 || index >= this.levels.length) {
         return false;
       }
 
       this.unlockedLevels.add(index);
+      return true;
+    }
+
+    complete(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= this.levels.length) {
+        return false;
+      }
+
+      this.completedLevels.add(index);
+      this.unlock(index + 1);
+      return this.saveProgress();
+    }
+
+    completeCampaign() {
+      this.levels.forEach((_, index) => {
+        this.completedLevels.add(index);
+        this.unlockedLevels.add(index);
+      });
+      return this.saveProgress();
+    }
+
+    saveProgress() {
+      const progress = JSON.stringify({
+        completedLevels: Array.from(this.completedLevels).sort((first, second) => first - second)
+      });
+      try {
+        window.localStorage.setItem(PROGRESS_STORAGE_KEY, progress);
+      } catch (error) {
+        if (!(error instanceof DOMException)
+          || !["SecurityError", "QuotaExceededError"].includes(error.name)) {
+          throw error;
+        }
+        console.warn("Swamp Survival could not save progress.", error);
+        return false;
+      }
       return true;
     }
 
@@ -2752,6 +3073,254 @@
     }
   }
 
+  class SwampGuardian extends Crocodile {
+    constructor(config) {
+      super(config);
+      this.width = 152;
+      this.height = 98;
+      this.maxHealth = config.maxHealth;
+      this.health = this.maxHealth;
+      this.guardianState = "PATROL";
+      this.windupRemaining = 0;
+      this.chargeRemaining = 0;
+      this.recoveryRemaining = 0;
+      this.chargeDirection = 1;
+      this.chargeSpeed = 250;
+      this.chargeDuration = 0.62;
+      this.attackCooldownRemaining = 1.2;
+      this.defeated = false;
+    }
+
+    getBoundsAt(x) {
+      return { x: x + 20, y: this.y + 34, width: this.width - 38, height: 52 };
+    }
+
+    update(deltaTime, player, collisionManager, game) {
+      if (deltaTime <= 0 || this.defeated) {
+        return;
+      }
+
+      this.animationTime += deltaTime;
+      this.attackCooldownRemaining = Math.max(0, this.attackCooldownRemaining - deltaTime);
+      const playerBounds = player.getBounds();
+      const playerCenterX = playerBounds.x + playerBounds.width / 2;
+      const playerCenterY = playerBounds.y + playerBounds.height / 2;
+      const bounds = this.getBounds();
+      const centerX = bounds.x + bounds.width / 2;
+      const centerY = bounds.y + bounds.height / 2;
+      const horizontalDistance = Math.abs(playerCenterX - centerX);
+      const playerIsNear = Math.abs(playerCenterY - centerY) <= 165;
+      this.isMoving = false;
+
+      if (this.guardianState === "PATROL"
+        && playerIsNear
+        && horizontalDistance <= this.detectionRadius) {
+        this.guardianState = "CHASE";
+        this.state = CROCODILE_STATE.CHASE;
+        game.showWarning("THE ANCIENT SWAMP GUARDIAN IS AWAKE!", 2.8, 2);
+      }
+
+      if (this.guardianState === "PATROL") {
+        const patrolTarget = this.direction > 0 ? this.patrolMax : this.patrolMin;
+        this.isMoving = this.moveToward(
+          patrolTarget,
+          this.patrolSpeed * deltaTime,
+          collisionManager
+        );
+        if (Math.abs(patrolTarget - this.x) < 1) {
+          this.direction *= -1;
+        }
+      } else if (this.guardianState === "CHASE") {
+        if (!playerIsNear || horizontalDistance > this.loseRadius) {
+          this.guardianState = "PATROL";
+          this.state = CROCODILE_STATE.PATROL;
+        } else if (horizontalDistance <= this.attackRange && this.attackCooldownRemaining === 0) {
+          this.guardianState = "WINDUP";
+          this.windupRemaining = 1.05;
+          this.chargeDirection = playerCenterX < centerX ? -1 : 1;
+          game.showWarning("GUARDIAN CHARGING! DODGE NOW!", this.windupRemaining, 3);
+        } else {
+          const targetX = playerCenterX - this.width / 2;
+          this.isMoving = this.moveToward(
+            targetX,
+            this.chaseSpeed * deltaTime,
+            collisionManager
+          );
+        }
+      } else if (this.guardianState === "WINDUP") {
+        this.direction = this.chargeDirection;
+        this.windupRemaining = Math.max(0, this.windupRemaining - deltaTime);
+        if (this.windupRemaining === 0) {
+          this.guardianState = "CHARGE";
+          this.chargeRemaining = this.chargeDuration;
+        }
+      } else if (this.guardianState === "CHARGE") {
+        this.direction = this.chargeDirection;
+        const distance = this.chargeSpeed * deltaTime;
+        const nextX = this.x + this.chargeDirection * distance;
+        const nextBounds = this.getBoundsAt(nextX);
+        const obstacle = collisionManager.solidObjects.find((solid) => (
+          CollisionManager.intersects(nextBounds, solid.bounds)
+        ));
+        if (obstacle) {
+          this.health = Math.max(0, this.health - 50);
+          if (this.health === 0) {
+            this.defeated = true;
+            collisionManager.removeObject(this.id);
+            game.showWarning("THE ANCIENT GUARDIAN HAS FALLEN!", 3.2, 3);
+          } else {
+            game.showWarning("THE GUARDIAN STAGGERS! MOVE!", 2.4, 3);
+          }
+          this.beginRecovery();
+        } else {
+          this.x = nextX;
+          this.isMoving = true;
+          this.chargeRemaining = Math.max(0, this.chargeRemaining - deltaTime);
+          if (CollisionManager.intersects(this.getBounds(), playerBounds)) {
+            if (game.takePlayerDamage(this.damage)) {
+              game.showWarning("GUARDIAN BITE! ESCAPE ITS REACH!", 2.4, 3);
+            }
+            this.beginRecovery();
+          } else if (this.chargeRemaining === 0) {
+            this.beginRecovery();
+          }
+        }
+      } else if (this.guardianState === "RECOVER") {
+        this.recoveryRemaining = Math.max(0, this.recoveryRemaining - deltaTime);
+        if (this.recoveryRemaining === 0) {
+          this.guardianState = "CHASE";
+          this.attackCooldownRemaining = Math.max(this.attackCooldownRemaining, 1.35);
+        }
+      }
+
+      this.syncCollisionBounds();
+    }
+
+    beginRecovery() {
+      this.guardianState = "RECOVER";
+      this.recoveryRemaining = 1.45;
+      this.attackCooldownRemaining = 2.1;
+    }
+
+    draw(ctx, time) {
+      const footY = this.y + this.height;
+      const bob = this.guardianState === "WINDUP"
+        ? Math.sin(time * 23) * 2
+        : this.isMoving
+          ? Math.sin(this.animationTime * 8) * 2.5
+          : Math.sin(time * 1.8) * 1.5;
+      const scale = this.guardianState === "CHARGE" ? 1.04 : 1;
+      ctx.save();
+      ctx.fillStyle = "rgba(2, 7, 6, 0.58)";
+      ctx.beginPath();
+      ctx.ellipse(this.x + this.width / 2, footY - 5, 76, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.translate(this.x + this.width / 2, footY + bob);
+      ctx.scale(this.direction * scale, scale);
+
+      if (this.guardianState === "WINDUP") {
+        ctx.shadowColor = "#e7a64e";
+        ctx.shadowBlur = 20;
+      } else if (this.guardianState === "CHARGE") {
+        ctx.shadowColor = "#a9e475";
+        ctx.shadowBlur = 15;
+      }
+
+      ctx.fillStyle = "#18241d";
+      ctx.beginPath();
+      ctx.moveTo(-44, -34);
+      ctx.quadraticCurveTo(-88, -25, -101, -5);
+      ctx.quadraticCurveTo(-77, -19, -48, -12);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#23362a";
+      ctx.beginPath();
+      ctx.ellipse(-4, -39, 67, 38, -0.02, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#344b35";
+      ctx.beginPath();
+      ctx.ellipse(43, -52, 48, 34, 0.02, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1c2a22";
+      ctx.beginPath();
+      ctx.moveTo(15, -72);
+      ctx.lineTo(27, -99);
+      ctx.lineTo(39, -73);
+      ctx.lineTo(57, -102);
+      ctx.lineTo(66, -69);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#101912";
+      ctx.lineWidth = 12;
+      ctx.lineCap = "round";
+      [-44, -10, 28, 62].forEach((legX, index) => {
+        const stride = this.isMoving ? Math.sin(this.animationTime * 9 + index * Math.PI) * 5 : 0;
+        ctx.beginPath();
+        ctx.moveTo(legX, -22);
+        ctx.lineTo(legX + stride * 0.4, -9);
+        ctx.lineTo(legX + stride, -2);
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = "#d7ca79";
+      ctx.beginPath();
+      ctx.arc(68, -66, 6, 0, Math.PI * 2);
+      ctx.arc(37, -67, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#14170f";
+      ctx.beginPath();
+      ctx.arc(70, -66, 2, 0, Math.PI * 2);
+      ctx.arc(39, -67, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1c2a22";
+      ctx.beginPath();
+      ctx.moveTo(35, -48);
+      ctx.quadraticCurveTo(64, -45, 93, -32);
+      ctx.lineTo(86, -20);
+      ctx.quadraticCurveTo(55, -22, 34, -35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "#d7cba7";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let tooth = 0; tooth < 5; tooth += 1) {
+        const toothX = 52 + tooth * 8;
+        ctx.moveTo(toothX, -31);
+        ctx.lineTo(toothX + 2, -24);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = "#718057";
+      for (let ridge = 0; ridge < 7; ridge += 1) {
+        const ridgeX = -43 + ridge * 14;
+        ctx.beginPath();
+        ctx.moveTo(ridgeX, -67);
+        ctx.lineTo(ridgeX + 6, -80 - ridge % 2 * 4);
+        ctx.lineTo(ridgeX + 13, -65);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (!this.defeated) {
+        ctx.save();
+        ctx.font = "bold 9px 'DM Mono', Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = this.guardianState === "WINDUP" ? "#ffd78a" : "#c5d49a";
+        ctx.fillText("ANCIENT GUARDIAN", this.x + this.width / 2, this.y - 7);
+        if (this.guardianState === "WINDUP") {
+          ctx.fillStyle = "rgba(245, 164, 71, 0.88)";
+          ctx.beginPath();
+          ctx.arc(this.x + this.width / 2, this.y - 22, 5 + Math.sin(time * 18) * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
   class Collectible {
     constructor(config) {
       if (!VALID_COLLECTIBLE_TYPES.has(config.type)) {
@@ -3211,6 +3780,8 @@
       this.updateParticles(deltaTime);
       if (levelIndex === 3) {
         this.drawLevelFourEnvironment(ctx, time);
+      } else if (levelIndex === 4) {
+        this.drawLevelFiveEnvironment(ctx, time);
       } else {
         ctx.drawImage(this.layers[0], 0, 0);
         ctx.drawImage(this.layers[1], 0, 0);
@@ -3235,12 +3806,15 @@
       } else if (levelIndex === 3) {
         this.drawLevelFourHazards(ctx, time);
         game.timedHazards.draw(ctx, time);
+      } else if (levelIndex === 4) {
+        this.drawLevelFiveHazards(ctx, time);
+        game.timedHazards.draw(ctx, time);
       }
       if (levelIndex === 1) {
         this.drawCrocodileWarningSigns(ctx, time);
       }
       this.drawExit(ctx, time, game);
-      if (levelIndex !== 2 && levelIndex !== 3) {
+      if (levelIndex !== 2 && levelIndex !== 3 && levelIndex !== 4) {
         this.drawVines(ctx, time);
       }
       if (game.state !== GAME_STATE.MENU) {
@@ -3248,7 +3822,7 @@
       }
       this.drawPlayer(ctx, time);
       game.enemies.forEach((enemy) => enemy.draw(ctx, time));
-      if (levelIndex !== 3) {
+      if (levelIndex < 3) {
         ctx.drawImage(this.layers[3], 0, 0);
       }
       this.drawLevelForeground(ctx, levelIndex);
@@ -3269,6 +3843,9 @@
 
       if (game.state !== GAME_STATE.MENU) {
         this.drawHud(ctx, game, time);
+      }
+      if (game.state === GAME_STATE.LEVEL_COMPLETE && levelIndex === 4) {
+        this.drawVictoryCelebration(ctx, time);
       }
     }
 
@@ -3291,6 +3868,17 @@
           platform: "#735c3a",
           plank: "#a58a58"
         }
+        : levelIndex === 4
+          ? {
+            glow: "rgba(132, 242, 173, 0.32)",
+            glowEdge: "rgba(121, 218, 179, 0)",
+            shadow: "rgba(148, 248, 194, 0.95)",
+            frame: "#b4e9a1",
+            doorway: "rgba(6, 28, 29, 0.97)",
+            outline: "rgba(151, 240, 192, 0.94)",
+            platform: "#414a34",
+            plank: "#b49a5d"
+          }
         : levelIndex === 2
           ? {
             glow: "rgba(146, 224, 112, 0.24)",
@@ -3353,7 +3941,7 @@
       ctx.font = "bold 10px 'DM Mono', Consolas, monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("EXIT", 950, 421);
+      ctx.fillText(levelIndex === 4 ? "ESCAPE" : "EXIT", 950, 421);
 
       ctx.fillStyle = colors.platform;
       ctx.fillRect(906, 463, 91, 8);
@@ -3596,6 +4184,311 @@
       ctx.restore();
     }
 
+    drawLevelFiveEnvironment(ctx, time) {
+      ctx.save();
+      const sky = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+      sky.addColorStop(0, "#050b0a");
+      sky.addColorStop(0.52, "#102019");
+      sky.addColorStop(1, "#07110e");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+      const moonGlow = ctx.createRadialGradient(510, 210, 14, 510, 210, 480);
+      moonGlow.addColorStop(0, "rgba(90, 163, 115, 0.18)");
+      moonGlow.addColorStop(0.48, "rgba(53, 105, 78, 0.08)");
+      moonGlow.addColorStop(1, "rgba(4, 9, 8, 0.55)");
+      ctx.fillStyle = moonGlow;
+      ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+      for (let layer = 0; layer < 3; layer += 1) {
+        const baseY = 205 + layer * 55;
+        const spacing = 95 - layer * 13;
+        ctx.fillStyle = layer === 0
+          ? "rgba(12, 27, 21, 0.74)"
+          : layer === 1
+            ? "rgba(7, 20, 16, 0.84)"
+            : "rgba(5, 15, 12, 0.93)";
+        for (let x = -30 + layer * 18; x < GAME_WIDTH + 50; x += spacing) {
+          const height = 145 + Math.abs(Math.sin(x * 0.023 + layer)) * 92;
+          ctx.fillRect(x - 9, baseY - height * 0.2, 18, height);
+          ctx.beginPath();
+          ctx.ellipse(x, baseY - height, 54 - layer * 8, 33 + layer * 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      const water = ctx.createLinearGradient(0, 326, 0, 540);
+      water.addColorStop(0, "rgba(4, 26, 22, 0.24)");
+      water.addColorStop(0.55, "rgba(2, 17, 18, 0.88)");
+      water.addColorStop(1, "rgba(3, 10, 12, 0.95)");
+      ctx.fillStyle = water;
+      ctx.fillRect(0, 326, GAME_WIDTH, 214);
+
+      [
+        { x: 118, y: 430, rx: 112, ry: 28 },
+        { x: 365, y: 419, rx: 94, ry: 22 },
+        { x: 665, y: 432, rx: 125, ry: 30 },
+        { x: 915, y: 416, rx: 103, ry: 25 }
+      ].forEach((pool, index) => {
+        const ripple = 1.5 + Math.sin(time * 2.3 + index * 1.4) * 2;
+        ctx.fillStyle = "rgba(2, 14, 16, 0.9)";
+        ctx.beginPath();
+        ctx.ellipse(pool.x, pool.y, pool.rx, pool.ry + ripple, 0.02, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(94, 210, 131, ${0.14 + (Math.sin(time * 1.8 + index) + 1) * 0.04})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(pool.x, pool.y, pool.rx * 0.72 + ripple, pool.ry * 0.52, 0.02, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      const trail = ctx.createLinearGradient(0, 405, 0, 550);
+      trail.addColorStop(0, "#252d22");
+      trail.addColorStop(0.48, "#343628");
+      trail.addColorStop(1, "#151d18");
+      ctx.fillStyle = trail;
+      ctx.beginPath();
+      ctx.moveTo(0, 433);
+      ctx.bezierCurveTo(170, 415, 290, 440, 425, 428);
+      ctx.bezierCurveTo(600, 412, 765, 443, 1000, 418);
+      ctx.lineTo(1000, 530);
+      ctx.bezierCurveTo(770, 549, 600, 520, 425, 539);
+      ctx.bezierCurveTo(260, 554, 130, 523, 0, 544);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(116, 164, 105, 0.34)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 432);
+      ctx.bezierCurveTo(170, 414, 290, 439, 425, 427);
+      ctx.bezierCurveTo(600, 411, 765, 442, 1000, 417);
+      ctx.moveTo(0, 544);
+      ctx.bezierCurveTo(130, 523, 260, 554, 425, 539);
+      ctx.bezierCurveTo(600, 520, 770, 549, 1000, 530);
+      ctx.stroke();
+
+      [
+        { x: 58, scale: 0.82 },
+        { x: 240, scale: 0.72 },
+        { x: 465, scale: 0.78 },
+        { x: 715, scale: 0.86 },
+        { x: 948, scale: 0.9 }
+      ].forEach((tree, index) => {
+        this.drawAncientDeadTree(ctx, tree.x, 431 + index % 2 * 11, tree.scale, time + index);
+      });
+
+      this.drawAncientRuin(ctx, 90, 300, 0.75, time);
+      this.drawAncientRuin(ctx, 494, 282, 1, time + 1.2);
+      this.drawAncientRuin(ctx, 866, 306, 0.72, time + 2.1);
+
+      ctx.fillStyle = "rgba(3, 10, 11, 0.9)";
+      ctx.fillRect(438, 451, 83, 12);
+      ctx.strokeStyle = "rgba(141, 147, 106, 0.65)";
+      ctx.lineWidth = 4;
+      for (let plank = 0; plank < 6; plank += 1) {
+        const plankX = 441 + plank * 14;
+        ctx.beginPath();
+        ctx.moveTo(plankX, 447 + (plank % 2) * 3);
+        ctx.lineTo(plankX - 2, 467);
+        ctx.stroke();
+      }
+
+      for (let index = 0; index < 24; index += 1) {
+        const x = (index * 53 + time * (2.5 + index % 4)) % GAME_WIDTH;
+        const y = 175 + (index * 61) % 310 + Math.sin(time * 0.9 + index) * 7;
+        const alpha = 0.12 + (Math.sin(time * 2.4 + index) + 1) * 0.16;
+        ctx.fillStyle = index % 4 === 0
+          ? `rgba(228, 192, 93, ${alpha})`
+          : `rgba(119, 227, 151, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 1 + index % 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const fog = ctx.createLinearGradient(0, 285, 0, 480);
+      fog.addColorStop(0, "rgba(104, 189, 123, 0)");
+      fog.addColorStop(0.5, "rgba(97, 185, 125, 0.12)");
+      fog.addColorStop(1, "rgba(50, 124, 101, 0)");
+      ctx.fillStyle = fog;
+      ctx.fillRect(0, 285, GAME_WIDTH, 195);
+      ctx.restore();
+    }
+
+    drawAncientDeadTree(ctx, x, baseY, scale, time) {
+      const sway = Math.sin(time * 0.15 + x) * 1.4;
+      ctx.save();
+      ctx.translate(x + sway, baseY);
+      ctx.scale(scale, scale);
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#101915";
+      ctx.lineWidth = 25;
+      ctx.beginPath();
+      ctx.moveTo(0, 17);
+      ctx.bezierCurveTo(-18, -43, 16, -99, 2, -178);
+      ctx.moveTo(2, -77);
+      ctx.bezierCurveTo(-33, -99, -56, -130, -70, -163);
+      ctx.moveTo(4, -109);
+      ctx.bezierCurveTo(34, -127, 51, -152, 64, -184);
+      ctx.moveTo(1, -143);
+      ctx.quadraticCurveTo(-17, -171, -11, -201);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(88, 125, 99, 0.45)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(3, 4);
+      ctx.bezierCurveTo(-7, -47, 13, -100, 4, -162);
+      ctx.moveTo(-2, -84);
+      ctx.lineTo(-42, -128);
+      ctx.moveTo(8, -116);
+      ctx.lineTo(47, -156);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawAncientRuin(ctx, x, y, scale, time) {
+      const glow = 0.35 + (Math.sin(time * 2 + x) + 1) * 0.1;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.shadowColor = `rgba(130, 235, 153, ${glow})`;
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = "#596c51";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(0, 146);
+      ctx.lineTo(0, 48);
+      ctx.quadraticCurveTo(4, 10, 42, 6);
+      ctx.lineTo(90, 6);
+      ctx.quadraticCurveTo(126, 12, 130, 48);
+      ctx.lineTo(130, 146);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(135, 205, 143, 0.48)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(15, 136);
+      ctx.lineTo(15, 52);
+      ctx.quadraticCurveTo(18, 24, 45, 22);
+      ctx.lineTo(82, 22);
+      ctx.quadraticCurveTo(110, 24, 115, 52);
+      ctx.lineTo(115, 136);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(133, 229, 155, 0.78)";
+      ctx.beginPath();
+      ctx.arc(65, 81, 3 + Math.sin(time * 3 + x) * 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawLevelFiveHazards(ctx, time) {
+      ctx.save();
+      LEVEL_FIVE_HAZARDS.forEach((hazard, index) => {
+        const bounds = hazard.bounds;
+        const centerX = bounds.x + bounds.width / 2;
+        const groundY = bounds.y + bounds.height;
+        if (hazard.visual === "toxic-water") {
+          const pulse = (Math.sin(time * 3 + index) + 1) * 0.5;
+          ctx.shadowColor = "#6ce38a";
+          ctx.shadowBlur = 14 + pulse * 8;
+          ctx.fillStyle = `rgba(39, 130, 82, ${0.52 + pulse * 0.16})`;
+          ctx.beginPath();
+          ctx.ellipse(centerX, groundY - 2, bounds.width * 0.72, 10 + pulse * 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          for (let bubble = 0; bubble < 3; bubble += 1) {
+            const rise = (time * 24 + bubble * 13 + index * 11) % 30;
+            ctx.fillStyle = `rgba(166, 255, 156, ${0.68 - rise / 55})`;
+            ctx.beginPath();
+            ctx.arc(centerX + (bubble - 1) * 11, groundY - 7 - rise, 2 + bubble % 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          return;
+        }
+
+        if (hazard.visual === "toxic-plant") {
+          const glow = 0.4 + (Math.sin(time * 4 + index) + 1) * 0.18;
+          ctx.shadowColor = "#a3f277";
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = "rgba(107, 175, 83, 0.72)";
+          ctx.beginPath();
+          ctx.ellipse(centerX, groundY - 8, 17, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = `rgba(176, 255, 131, ${glow})`;
+          ctx.lineWidth = 3;
+          [-1, 0, 1].forEach((leaf) => {
+            ctx.beginPath();
+            ctx.moveTo(centerX, groundY - 5);
+            ctx.quadraticCurveTo(
+              centerX + leaf * 14,
+              groundY - 24 - Math.abs(leaf) * 3,
+              centerX + leaf * 24,
+              groundY - 35 - Math.abs(leaf) * 4
+            );
+            ctx.stroke();
+          });
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#d4ff9a";
+          ctx.beginPath();
+          ctx.arc(centerX, bounds.y + 13, 5 + glow * 2, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+
+        if (hazard.visual === "thorns") {
+          ctx.strokeStyle = "#827b4d";
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(bounds.x + 2, groundY - 3);
+          ctx.lineTo(centerX - 9, bounds.y + 11);
+          ctx.lineTo(centerX, groundY - 3);
+          ctx.lineTo(centerX + 10, bounds.y + 7);
+          ctx.lineTo(bounds.x + bounds.width - 2, groundY - 3);
+          ctx.stroke();
+          ctx.strokeStyle = "#b8aa68";
+          ctx.lineWidth = 1.6;
+          for (let thorn = 0; thorn < 4; thorn += 1) {
+            const thornX = bounds.x + 7 + thorn * 8;
+            ctx.beginPath();
+            ctx.moveTo(thornX, bounds.y + 20);
+            ctx.lineTo(thornX - 4, bounds.y + 13);
+            ctx.moveTo(thornX + 3, bounds.y + 27);
+            ctx.lineTo(thornX + 8, bounds.y + 20);
+            ctx.stroke();
+          }
+          return;
+        }
+
+        ctx.fillStyle = "rgba(15, 20, 17, 0.9)";
+        ctx.beginPath();
+        ctx.ellipse(centerX, groundY - 2, bounds.width * 0.72, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(127, 121, 82, 0.72)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(centerX, groundY - 2, bounds.width * 0.55, 5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    drawVictoryCelebration(ctx, time) {
+      ctx.save();
+      for (let index = 0; index < 36; index += 1) {
+        const angle = index * 2.399;
+        const radius = 30 + (index * 31 + time * 54) % 190;
+        const x = 500 + Math.cos(angle + time * 0.18) * radius;
+        const y = 250 + Math.sin(angle + time * 0.18) * radius * 0.58;
+        ctx.globalAlpha = 0.42 + (Math.sin(time * 3 + index) + 1) * 0.24;
+        ctx.fillStyle = index % 3 === 0 ? "#f2d47e" : index % 3 === 1 ? "#a8efae" : "#b6d2f0";
+        ctx.beginPath();
+        ctx.arc(x, y, 2 + index % 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     drawTwistedTree(ctx, x, baseY, scale, time) {
       const sway = Math.sin(time * 0.18 + x) * 1.8;
       ctx.save();
@@ -3801,6 +4694,12 @@
       if (levelIndex === 3) {
         this.drawStone(ctx, 475, 464, 1.05);
         this.drawStone(ctx, 650, 485, 0.88);
+        return;
+      }
+
+      if (levelIndex === 4) {
+        this.drawStone(ctx, 352, 471, 0.82);
+        this.drawStone(ctx, 744, 478, 0.96);
       }
     }
 
@@ -3829,6 +4728,17 @@
         this.drawFallenLog(ctx, 818, 466, 886, 438, 0.66);
         this.drawStone(ctx, 474, 477, 0.72);
         this.drawStone(ctx, 668, 492, 0.64);
+      } else if (levelIndex === 4) {
+        this.drawFallenLog(ctx, 211, 469, 266, 438, 0.62);
+        this.drawBrokenPlatform(ctx, 430, 435, 62, 36);
+        this.drawFallenLog(ctx, 670, 469, 725, 438, 0.55);
+        this.drawStone(ctx, 748, 486, 0.7);
+        ctx.fillStyle = "#59654a";
+        ctx.fillRect(935, 430, 42, 42);
+        ctx.fillStyle = "#394638";
+        ctx.fillRect(940, 425, 32, 9);
+        ctx.strokeStyle = "rgba(165, 226, 151, 0.7)";
+        ctx.strokeRect(937.5, 432.5, 37, 37);
       }
     }
 
@@ -3972,17 +4882,23 @@
         const y = 218 + i * 77 + Math.sin(time * 0.16 + i * 1.4) * 15;
         const radius = 180 + (i % 2) * 55;
         const fog = ctx.createRadialGradient(x, y, 4, x, y, radius);
-        fog.addColorStop(0, levelIndex === 2
+        fog.addColorStop(0, levelIndex === 4
+          ? "rgba(110, 211, 136, 0.1)"
+          : levelIndex === 2
           ? "rgba(153, 183, 142, 0.07)"
           : levelIndex === 3
             ? "rgba(153, 165, 134, 0.08)"
             : "rgba(194, 205, 166, 0.075)");
-        fog.addColorStop(0.56, levelIndex === 2
+        fog.addColorStop(0.56, levelIndex === 4
+          ? "rgba(92, 161, 133, 0.065)"
+          : levelIndex === 2
           ? "rgba(143, 126, 164, 0.045)"
           : levelIndex === 3
             ? "rgba(134, 153, 125, 0.045)"
             : "rgba(174, 193, 157, 0.035)");
-        fog.addColorStop(1, levelIndex === 2
+        fog.addColorStop(1, levelIndex === 4
+          ? "rgba(68, 117, 102, 0)"
+          : levelIndex === 2
           ? "rgba(143, 126, 164, 0)"
           : levelIndex === 3
             ? "rgba(134, 153, 125, 0)"
@@ -4898,6 +5814,8 @@
             ? LEVEL_THREE_HAZARDS
             : levelIndex === 3
               ? LEVEL_FOUR_HAZARDS
+              : levelIndex === 4
+                ? LEVEL_FIVE_HAZARDS
               : [];
       hazards.forEach((hazard, index) => {
         const bounds = hazard.bounds;
@@ -4998,9 +5916,11 @@
           const x = clump.x + (blade - 4) * 4 * clump.scale;
           const height = (21 + (blade * 11) % 22) * clump.scale;
           const sway = Math.sin(time * 1.1 + clump.phase + blade * 0.5) * 6 * clump.scale;
-          ctx.strokeStyle = levelIndex === 3
-            ? blade % 3 === 0 ? "#92905d" : "#58684a"
-            : blade % 3 === 0 ? "#8a9456" : "#617a4a";
+          ctx.strokeStyle = levelIndex === 4
+            ? blade % 3 === 0 ? "#7d9a65" : "#425c46"
+            : levelIndex === 3
+              ? blade % 3 === 0 ? "#92905d" : "#58684a"
+              : blade % 3 === 0 ? "#8a9456" : "#617a4a";
           ctx.lineWidth = blade % 3 === 0 ? 2 : 1.5;
           ctx.beginPath();
           ctx.moveTo(x, clump.y);
@@ -5014,17 +5934,23 @@
     drawAtmosphericLighting(ctx, time, levelIndex) {
       const pulse = 0.75 + (Math.sin(time * 0.24) + 1) * 0.08;
       const glow = ctx.createRadialGradient(509, 237, 25, 509, 237, 480);
-      glow.addColorStop(0, levelIndex === 2
+      glow.addColorStop(0, levelIndex === 4
+        ? `rgba(102, 198, 129, ${0.08 * pulse})`
+        : levelIndex === 2
         ? `rgba(152, 191, 117, ${0.07 * pulse})`
         : levelIndex === 3
           ? `rgba(174, 162, 104, ${0.065 * pulse})`
           : `rgba(191, 194, 132, ${0.08 * pulse})`);
-      glow.addColorStop(0.62, levelIndex === 2
+      glow.addColorStop(0.62, levelIndex === 4
+        ? "rgba(46, 113, 90, 0.055)"
+        : levelIndex === 2
         ? "rgba(133, 100, 153, 0.04)"
         : levelIndex === 3
           ? "rgba(119, 137, 101, 0.04)"
           : "rgba(125, 150, 104, 0.035)");
-      glow.addColorStop(1, levelIndex === 2
+      glow.addColorStop(1, levelIndex === 4
+        ? "rgba(3, 8, 8, 0.34)"
+        : levelIndex === 2
         ? "rgba(12, 8, 21, 0.2)"
         : levelIndex === 3
           ? "rgba(8, 13, 10, 0.2)"
@@ -5038,7 +5964,9 @@
       this.dustParticles.forEach((particle) => {
         const shimmer = 0.18 + (Math.sin(time * 1.1 + particle.phase) + 1) * 0.1;
         const x = particle.x + Math.sin(time * 0.22 + particle.phase) * 5;
-        ctx.fillStyle = levelIndex === 2
+        ctx.fillStyle = levelIndex === 4
+          ? `rgba(155, 238, 170, ${shimmer})`
+          : levelIndex === 2
           ? `rgba(165, 217, 134, ${shimmer})`
           : levelIndex === 3
             ? `rgba(191, 185, 132, ${shimmer})`
@@ -5061,7 +5989,9 @@
         const x = fly.x + Math.sin(time * 0.28 + fly.phase) * 5;
         const y = fly.y + Math.sin(time + fly.phase) * 4;
         const glow = ctx.createRadialGradient(x, y, 0, x, y, radius * 5);
-        const color = levelIndex === 2
+        const color = levelIndex === 4
+          ? "123, 236, 157"
+          : levelIndex === 2
           ? "164, 231, 137"
           : levelIndex === 3
             ? "216, 191, 114"
@@ -5070,7 +6000,9 @@
         glow.addColorStop(1, `rgba(${color}, 0)`);
         ctx.fillStyle = glow;
         ctx.fillRect(x - radius * 5, y - radius * 5, radius * 10, radius * 10);
-        ctx.fillStyle = levelIndex === 2
+        ctx.fillStyle = levelIndex === 4
+          ? `rgba(193, 255, 190, ${0.45 + pulse * 0.5})`
+          : levelIndex === 2
           ? `rgba(192, 240, 156, ${0.4 + pulse * 0.5})`
           : levelIndex === 3
             ? `rgba(241, 220, 148, ${0.4 + pulse * 0.5})`
@@ -5122,8 +6054,10 @@
             ? "MISSION: ESCAPE THE POISONOUS SWAMP!"
             : game.levels.currentIndex === 3
               ? "MISSION: SURVIVE THE FORGOTTEN FOREST!"
-            : "SURVIVE THE WILDS";
-      ctx.font = `${game.levels.currentIndex >= 1 && game.levels.currentIndex <= 3 ? 10 : 14}px 'DM Mono', Consolas, monospace`;
+              : game.levels.currentIndex === 4
+                ? "FINAL MISSION: ESCAPE THE SWAMP!"
+                : "SURVIVE THE WILDS";
+      ctx.font = `${game.levels.currentIndex >= 1 && game.levels.currentIndex <= 4 ? 10 : 14}px 'DM Mono', Consolas, monospace`;
       ctx.fillStyle = "#e0e5d6";
       ctx.fillText(objective, 423, 56);
 
@@ -5135,7 +6069,32 @@
       this.drawHealthWarning(ctx, player, time);
       this.drawStaminaWarning(ctx, stamina, time, player.health <= 30 ? 116 : 82);
       this.drawTerrainWarning(ctx, game.hazardWarningMessage, game.hazardWarningTimer, time);
+      if (game.levels.currentIndex === 4 && game.boss) {
+        this.drawGuardianHealth(ctx, game.boss);
+      }
       ctx.restore();
+    }
+
+    drawGuardianHealth(ctx, boss) {
+      ctx.fillStyle = "rgba(8, 15, 13, 0.86)";
+      ctx.fillRect(700, 82, 282, 34);
+      ctx.strokeStyle = "rgba(192, 210, 165, 0.3)";
+      ctx.strokeRect(700.5, 82.5, 281, 33);
+      ctx.font = "8px 'DM Mono', Consolas, monospace";
+      ctx.fillStyle = boss.defeated ? "#b8d7a1" : "#cbd2b8";
+      ctx.textAlign = "left";
+      ctx.fillText(
+        boss.defeated ? "ANCIENT SWAMP GUARDIAN - DEFEATED" : "ANCIENT SWAMP GUARDIAN",
+        710,
+        94
+      );
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#e0e5d6";
+      ctx.fillText(`${boss.health}/${boss.maxHealth}`, 972, 94);
+      ctx.fillStyle = "rgba(225, 232, 213, 0.16)";
+      ctx.fillRect(710, 101, 262, 7);
+      ctx.fillStyle = boss.health <= boss.maxHealth * 0.35 ? "#a8d88c" : "#a65349";
+      ctx.fillRect(710, 101, 262 * Math.max(0, boss.health / boss.maxHealth), 7);
     }
 
     drawHealthBar(ctx, x, y, player) {
@@ -5315,10 +6274,13 @@
       this.menuHistory = [];
       this.score = 0;
       this.elapsed = 0;
+      this.totalElapsed = 0;
+      this.introPending = false;
       this.hazardWarningMessage = "";
       this.hazardWarningTimer = 0;
       this.hazardWarningPriority = 0;
       this.enemies = [];
+      this.boss = null;
       this.configureEnemiesForLevel(this.levels.currentIndex);
       this.collectibles.configureLevel(this.levels.currentIndex);
       this.lastFrameTime = 0;
@@ -5358,27 +6320,30 @@
       this.lastFrameTime = time;
 
       if (this.state === GAME_STATE.PLAYING) {
-        this.elapsed += deltaTime;
-        this.hazardWarningTimer = Math.max(0, this.hazardWarningTimer - deltaTime);
-        if (this.hazardWarningTimer === 0) {
-          this.hazardWarningMessage = "";
-          this.hazardWarningPriority = 0;
-        }
-        this.renderer.player.update(deltaTime, this.input.keysDown, true, this.collisions);
-        this.collectibles.update(deltaTime);
-        this.collisions.updatePlayer(
-          this.renderer.player,
-          (object, player) => this.handleCollision(object, player)
-        );
-        this.enemies.forEach((enemy) => {
-          enemy.update(deltaTime, this.renderer.player, this.collisions, this);
-        });
-        this.timedHazards.update(deltaTime, this.renderer.player, this);
-        const exit = LEVEL_EXITS[this.levels.currentIndex];
-        if (this.state === GAME_STATE.PLAYING
-          && exit
-          && CollisionManager.intersects(this.renderer.player.getBounds(), exit.bounds)) {
-          this.completeLevel();
+        if (!this.introPending) {
+          this.elapsed += deltaTime;
+          this.totalElapsed += deltaTime;
+          this.hazardWarningTimer = Math.max(0, this.hazardWarningTimer - deltaTime);
+          if (this.hazardWarningTimer === 0) {
+            this.hazardWarningMessage = "";
+            this.hazardWarningPriority = 0;
+          }
+          this.renderer.player.update(deltaTime, this.input.keysDown, true, this.collisions);
+          this.collectibles.update(deltaTime);
+          this.collisions.updatePlayer(
+            this.renderer.player,
+            (object, player) => this.handleCollision(object, player)
+          );
+          this.enemies.forEach((enemy) => {
+            enemy.update(deltaTime, this.renderer.player, this.collisions, this);
+          });
+          this.timedHazards.update(deltaTime, this.renderer.player, this);
+          const exit = LEVEL_EXITS[this.levels.currentIndex];
+          if (this.state === GAME_STATE.PLAYING
+            && exit
+            && CollisionManager.intersects(this.renderer.player.getBounds(), exit.bounds)) {
+            this.completeLevel();
+          }
         }
       } else if (this.state === GAME_STATE.MENU) {
         this.renderer.player.update(deltaTime, EMPTY_KEYS, false);
@@ -5496,12 +6461,16 @@
       this.levelList.replaceChildren();
       this.levels.levels.forEach((level, index) => {
         const unlocked = this.levels.isUnlocked(index);
+        const completed = this.levels.isCompleted(index);
         const card = document.createElement("button");
-        card.className = `level-card${unlocked ? "" : " is-locked"}`;
+        card.className = `level-card${unlocked ? "" : " is-locked"}${completed ? " is-complete" : ""}`;
         card.type = "button";
         card.dataset.levelIndex = String(index);
         card.disabled = !unlocked;
-        card.setAttribute("aria-label", `Level ${index + 1}: ${level.name}${unlocked ? ", unlocked" : ", locked"}`);
+        card.setAttribute(
+          "aria-label",
+          `Level ${index + 1}: ${level.name}${completed ? ", completed" : unlocked ? ", unlocked" : ", locked"}`
+        );
 
         const number = document.createElement("span");
         number.className = "level-number";
@@ -5511,7 +6480,7 @@
         name.textContent = level.name;
         const status = document.createElement("span");
         status.className = "level-status";
-        status.textContent = unlocked ? "UNLOCKED" : "LOCKED";
+        status.textContent = completed ? "COMPLETED" : unlocked ? "UNLOCKED" : "LOCKED";
         card.append(number, name, status);
         this.levelList.append(card);
       });
@@ -5536,7 +6505,11 @@
       } else if (this.state === GAME_STATE.GAME_OVER) {
         this.restart();
       } else if (this.state === GAME_STATE.LEVEL_COMPLETE) {
-        this.startNextLevel();
+        if (this.levels.currentIndex === 4) {
+          this.startLevel(0);
+        } else {
+          this.startNextLevel();
+        }
       }
     }
 
@@ -5557,6 +6530,8 @@
         if ([GAME_STATE.PAUSED, GAME_STATE.GAME_OVER, GAME_STATE.LEVEL_COMPLETE].includes(this.state)) {
           this.restart();
         }
+      } else if (action === "play-again" && this.state === GAME_STATE.LEVEL_COMPLETE) {
+        this.startLevel(0);
       } else if (action === "next" && this.state === GAME_STATE.LEVEL_COMPLETE) {
         this.startNextLevel();
       }
@@ -5588,6 +6563,9 @@
         this.score = 0;
       }
       this.elapsed = 0;
+      if (index === 0 && resetScore) {
+        this.totalElapsed = 0;
+      }
       this.hazardWarningMessage = "";
       this.hazardWarningTimer = 0;
       this.hazardWarningPriority = 0;
@@ -5598,6 +6576,7 @@
       player.reset();
       this.collisions.resetContacts();
       this.menuHistory = [];
+      this.introPending = index === 4;
       this.configureTutorial(index);
       this.audio.ensureContext();
       this.setState(GAME_STATE.PLAYING);
@@ -5629,7 +6608,11 @@
         return false;
       }
 
-      this.levels.unlock(this.levels.currentIndex + 1);
+      if (this.levels.currentIndex === 4) {
+        this.levels.completeCampaign();
+      } else {
+        this.levels.complete(this.levels.currentIndex);
+      }
       this.renderLevelOptions();
       this.setState(GAME_STATE.LEVEL_COMPLETE);
       return true;
@@ -5658,9 +6641,17 @@
       }
 
       const enemyConfigs = LEVEL_ENEMY_CONFIGS[levelIndex] || [];
-      this.enemies = enemyConfigs.map((config) => config.type === "forest-creature"
-        ? new ForestCreature(config)
-        : new Crocodile(config));
+      this.boss = null;
+      this.enemies = enemyConfigs.map((config) => {
+        if (config.type === "forest-creature") {
+          return new ForestCreature(config);
+        }
+        if (config.type === "swamp-guardian") {
+          this.boss = new SwampGuardian(config);
+          return this.boss;
+        }
+        return new Crocodile(config);
+      });
       this.enemies.forEach((enemy) => enemy.register(this.collisions));
     }
 
@@ -5725,8 +6716,10 @@
             ? LEVEL_THREE_BRIEFING
             : levelIndex === 3
               ? LEVEL_FOUR_BRIEFING
+              : levelIndex === 4
+                ? LEVEL_FIVE_BRIEFING
             : [];
-      this.tutorialIsBriefing = levelIndex >= 1 && levelIndex <= 3;
+      this.tutorialIsBriefing = levelIndex >= 1 && levelIndex <= 4;
       this.tutorialActive = this.tutorialSteps.length > 0;
       this.tutorialStep = 0;
       if (this.tutorialActive) {
@@ -5769,6 +6762,7 @@
 
     dismissTutorial() {
       this.tutorialActive = false;
+      this.introPending = false;
       this.updateTutorialVisibility();
     }
 
@@ -5808,6 +6802,13 @@
                 titleEmphasis: "remembers.",
                 coordinates: "THE FORGOTTEN FOREST"
               }
+              : level.name === "Ultimate Survival"
+                ? {
+                  eyebrow: "THE FINAL SWAMP",
+                  titleLead: "One last",
+                  titleEmphasis: "escape.",
+                  coordinates: "ULTIMATE SURVIVAL"
+                }
             : {
             eyebrow: level.name.toUpperCase(),
             titleLead: "The wilds",
@@ -5845,7 +6846,11 @@
       const isCrocodileTerritory = this.levels.currentIndex === 1;
       const isPoisonousSwamp = this.levels.currentIndex === 2;
       const isForgottenForest = this.levels.currentIndex === 3;
-      const isSpecialCompletion = isCrocodileTerritory || isPoisonousSwamp || isForgottenForest;
+      const isUltimateSurvival = this.levels.currentIndex === 4;
+      const isSpecialCompletion = isCrocodileTerritory
+        || isPoisonousSwamp
+        || isForgottenForest
+        || isUltimateSurvival;
       const overlayCopy = {
         [GAME_STATE.PAUSED]: {
           kicker: "TAKE A BREATHER",
@@ -5860,28 +6865,42 @@
           hint: "<kbd>ENTER</kbd> TO RESUME <span>·</span> <kbd>ESC</kbd> TO CONTINUE"
         },
         [GAME_STATE.LEVEL_COMPLETE]: {
-          kicker: isCrocodileTerritory
-            ? "CROCODILE TERRITORY SECURED"
-            : isPoisonousSwamp
-              ? "POISONOUS SWAMP ESCAPED"
-              : isForgottenForest
-                ? "THE FORGOTTEN FOREST SURVIVED"
-                : "SWAMP TRAINING",
-          title: `LEVEL ${this.levels.number} <em>COMPLETED!</em>`,
-          copy: isCrocodileTerritory
-            ? `Final score: ${this.score}. You survived the crocodile territory and reached the exit. The marsh is yours - for now.`
-            : isPoisonousSwamp
-              ? `Final score: ${this.score}. You escaped the poisonous swamp and survived its toxic hazards.`
-              : isForgottenForest
-                ? `Final score: ${this.score}. You escaped the forgotten forest and survived its hidden traps and creatures.`
-                : `Final score: ${this.score}. You survived the swamp and reached the exit.`,
-          button: isSpecialCompletion ? `CONTINUE TO LEVEL ${this.levels.number + 1}` : "CONTINUE",
-          action: "next",
-          secondary: isSpecialCompletion ? `REPLAY LEVEL ${this.levels.number}` : "Return to title",
-          secondaryAction: isSpecialCompletion ? "replay" : "menu",
-          tertiary: isSpecialCompletion ? "MAIN MENU" : null,
-          tertiaryAction: isSpecialCompletion ? "menu" : null,
-          hint: "EXPEDITION PROGRESS SAVED"
+          kicker: isUltimateSurvival
+            ? "ULTIMATE SURVIVAL COMPLETE"
+            : isCrocodileTerritory
+              ? "CROCODILE TERRITORY SECURED"
+              : isPoisonousSwamp
+                ? "POISONOUS SWAMP ESCAPED"
+                : isForgottenForest
+                  ? "THE FORGOTTEN FOREST SURVIVED"
+                  : "SWAMP TRAINING",
+          title: isUltimateSurvival
+            ? "CONGRATULATIONS!"
+            : `LEVEL ${this.levels.number} <em>COMPLETED!</em>`,
+          copy: isUltimateSurvival
+            ? `YOU SURVIVED THE SWAMP! ALL 5 LEVELS COMPLETED! Final score: ${this.score}. Total survival time: ${this.renderer.formatTime(this.totalElapsed)}.`
+            : isCrocodileTerritory
+              ? `Final score: ${this.score}. You survived the crocodile territory and reached the exit. The marsh is yours - for now.`
+              : isPoisonousSwamp
+                ? `Final score: ${this.score}. You escaped the poisonous swamp and survived its toxic hazards.`
+                : isForgottenForest
+                  ? `Final score: ${this.score}. You escaped the forgotten forest and survived its hidden traps and creatures.`
+                  : `Final score: ${this.score}. You survived the swamp and reached the exit.`,
+          button: isUltimateSurvival
+            ? "PLAY AGAIN"
+            : isSpecialCompletion
+              ? `CONTINUE TO LEVEL ${this.levels.number + 1}`
+              : "CONTINUE",
+          action: isUltimateSurvival ? "play-again" : "next",
+          secondary: isUltimateSurvival
+            ? "MAIN MENU"
+            : isSpecialCompletion
+              ? `REPLAY LEVEL ${this.levels.number}`
+              : "Return to title",
+          secondaryAction: isUltimateSurvival || !isSpecialCompletion ? "menu" : "replay",
+          tertiary: isSpecialCompletion && !isUltimateSurvival ? "MAIN MENU" : null,
+          tertiaryAction: isSpecialCompletion && !isUltimateSurvival ? "menu" : null,
+          hint: isUltimateSurvival ? "ALL FIVE ROUTES CHARTED" : "EXPEDITION PROGRESS SAVED"
         },
         [GAME_STATE.GAME_OVER]: {
           kicker: "EXPEDITION ENDED",

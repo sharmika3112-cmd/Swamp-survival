@@ -1206,6 +1206,15 @@ button.level-card:not(:disabled):hover {
   content: "";
 }
 
+.level-card.is-complete .level-status {
+  color: #b7d99b;
+}
+
+.level-card.is-complete .level-status::before {
+  background: #9de0a0;
+  box-shadow: 0 0 8px rgba(157, 224, 160, 0.55);
+}
+
 .is-locked .level-status {
   color: #7d877b;
 }
