@@ -10,7 +10,9 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 
 - Fixed 1000 × 600 logical canvas with a responsive 5:3 display ratio.
 - Full-screen swamp-themed main menu over the animated canvas scene, with drifting fog and fireflies.
-- Procedurally drawn swamp scene with trees, muddy ground, water, reeds, and fireflies.
+- Four cached environment layers: distant forest and sky, midground jungle, muddy terrain and water, and foreground vegetation.
+- Detailed swamp scene with large trunks, hanging vines, dense bushes, reeds, tall grass, rocks, and fallen logs.
+- Animated water ripples, reflections, floating leaves, bobbing lily pads, occasional bubbles, fog, fireflies, dust, and gentle lighting.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
 - Keyboard controls reference and Escape navigation between menu panels.
