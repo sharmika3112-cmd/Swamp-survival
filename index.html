@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b15">
+    <meta name="description" content="Prepare to explore the wild, survive the swamp, and uncover what lies beyond.">
+    <title>SWAMP SURVIVAL | The Wilds Await</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Swamp Survival home">
+          <span class="brand-mark" aria-hidden="true">S</span>
+          <span class="brand-copy">
+            <span class="brand-name">SWAMP <b>SURVIVAL</b></span>
+            <span class="brand-caption">A WILDERNESS EXPEDITION</span>
+          </span>
+        </a>
+        <div class="topbar-note"><span class="signal-dot"></span> FIELD JOURNAL <span class="note-divider">/</span> DAY 01</div>
+      </header>
+
+      <section class="game-panel" aria-label="Swamp Survival game">
+        <div class="scene-heading">
+          <div>
+            <p class="eyebrow">THE SOUTHERN MARSHES</p>
+            <h1>Into the <em>unknown.</em></h1>
+          </div>
+          <div class="chapter-mark"><span>EXPEDITION</span><strong>01 <i>/ 05</i></strong></div>
+        </div>
+
+        <div class="canvas-frame">
+          <canvas id="game-canvas" width="1000" height="600" role="img" aria-label="A misty green swamp with shallow water and a winding trail">
+            Your browser does not support the HTML5 canvas. Please try a modern browser.
+          </canvas>
+          <div class="canvas-vignette" aria-hidden="true"></div>
+          <section class="state-overlay" id="state-overlay" aria-live="polite">
+            <div class="overlay-card">
+              <p class="overlay-kicker" id="overlay-kicker">A NEW EXPEDITION</p>
+              <h2 id="overlay-title">The wilds <em>await.</em></h2>
+              <p class="overlay-copy" id="overlay-copy">Find your way through the marsh. Keep your strength, watch the water, and make it to the other side.</p>
+              <div class="overlay-actions" id="overlay-actions">
+                <button class="primary-button" id="primary-action" type="button">Begin expedition <span aria-hidden="true">→</span></button>
+              </div>
+              <p class="overlay-hint" id="overlay-hint"><kbd>ENTER</kbd> TO BEGIN <span>·</span> <kbd>ESC</kbd> TO PAUSE</p>
+            </div>
+          </section>
+          <p class="canvas-coordinates" aria-hidden="true">SOUTHERN MARSHES <span>•</span> 04° 18' N</p>
+          <p class="canvas-version" aria-hidden="true">FIELD KIT <span>0.1.0</span></p>
+        </div>
+
+        <div class="lower-bar">
+          <div class="expedition-status"><span class="status-pulse"></span><span id="status-label">EXPEDITION READY</span></div>
+          <div class="key-guide"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span><span class="guide-divider">|</span><span><kbd>ESC</kbd> PAUSE</span></div>
+          <div class="level-caption">LOCATION <b id="location-label">SOUTHERN MARSHES</b></div>
+        </div>
+      </section>
+
+      <footer class="page-footer">
+        <span>NO TRAIL IS SAFE. <b>STAY SHARP.</b></span>
+        <span>SWAMP SURVIVAL <span class="footer-divider">—</span> FIELD LOG 001</span>
+      </footer>
+    </main>
+  </body>
+</html>
