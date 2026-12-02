@@ -2332,7 +2332,7 @@
         Object.freeze({
           id: "training-pressure-plate",
           type: "pressure-plate",
-          bounds: Object.freeze({ x: 330, y: 456, width: 46, height: 12 }),
+          bounds: Object.freeze({ x: 300, y: 456, width: 26, height: 12 }),
           label: "STEP ON PLATE"
         })
       ]),

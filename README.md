@@ -148,3 +148,17 @@ SWAMP-SURVIVAL/
     ├── items/
     └── sounds/
 ```
+
+## Final QA (Phase 20)
+
+The final pass checked the existing campaign without replacing its systems:
+
+- The Level 1 pressure plate is reachable beside the boulder and opens its shortcut gate.
+- Player movement is blocked by the trail boulder; running consumes stamina, and health damage respects its cooldown.
+- Level 2 crocodile chase and lever gate, Level 3 gas-vent warning/damage and crystal gate, and Level 4 wrong-sequence reset, correct rune sequence, ancient mechanism, and spike warning/damage were exercised.
+- Level 5's guardian entered its windup, charge, and recovery states; its health changed during the encounter. Both seals opened the mandatory exit gate.
+- The campaign reached the Level 5 victory screen. All five levels were saved as complete, remained unlocked after a page refresh, and were retained after **Play Again**. Restarting a level reset its player stats and puzzle state.
+- The game-over and pause screens were exercised. The survival timer remained unchanged while paused and resumed afterward.
+- The responsive canvas retained its 5:3 aspect ratio at a narrow viewport. `node --check script.js` passed, and no browser page or console errors were captured during the final checks.
+
+The browser run advanced through the level exits by placing the player at each exit trigger. This verifies exit handling and campaign progression, but does not replace manually traversing every route, hazard, enemy, and boss encounter. For final hands-on QA, play each level with the listed controls, especially testing hazard timing and dodging the Guardian's charge.
