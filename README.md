@@ -35,6 +35,8 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Level 2 includes one health herb, one stamina fruit, three survival coins, one supply box, and an exit screen with Continue to Level 3, Replay Level 2, and Main Menu actions. Level 3 unlocks only after completing Level 2.
 - Added playable Level 3, **Poisonous Swamp**, with a toxic green-and-purple environment, animated poisonous pools and plants, drifting toxic fog, timed warning/active gas vents, broken bridges, and one crocodile.
 - Level 3 includes one health herb, two stamina fruits, three survival coins, and one supply box. Fog and active gas exposure use controlled damage intervals and the existing health/game-over system; Level 4 unlocks only after reaching the exit.
+- Added playable Level 4, **The Forgotten Forest**, with a layered dark forest, twisted trees, glowing mushrooms, ancient ruins, non-mandatory rune switches and locked gates, and a distinct forest exit.
+- Level 4 includes two configurable forest creatures using the existing patrol/chase/attack AI, timed spike traps, proximity-triggered falling branches, controlled-damage pitfalls, collidable swinging vines, thorny brush, deep mud, and the requested herbs, fruits, coins, and supply box. Level 5 unlocks only after completing Level 4.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Level 1 starts unlocked, and each completed level unlocks only the next one.
 - Keyboard controls reference and Escape navigation between menu panels.
@@ -67,7 +69,7 @@ swampSurvivalGame.healPlayer(10);
 swampSurvivalGame.takePlayerDamage(100); // game over
 ```
 
-The reusable damage API is ready for future hazards and enemies. Levels 4–5 remain progression scaffolds for future phases.
+The reusable damage API is ready for future hazards and enemies. Level 5 remains a progression scaffold for a future phase.
 
 Collision objects can be added from the browser console while playing. This places a strong hazard directly on the player's current hitbox; it damages once on contact and can be removed afterward:
 
@@ -99,6 +101,8 @@ Reach the glowing **EXIT** gate at the far right to see **LEVEL 1 COMPLETED!** a
 To try Level 2, complete Level 1 and choose **Continue**, or open Level Select after Level 2 has been unlocked. The Level 2 briefing warns about the crocodiles and can be dismissed while gameplay continues. Cross the causeway, avoid the crocodiles and marked poisonous water, mud, thorns, and toxic plant, and collect supplies if needed. The gate at the far right completes the level and unlocks Level 3. Use **Replay Level 2** to reset the player, health, stamina, score, crocodiles, hazards, and collectibles; **Main Menu** returns to the title. Press **F3** to inspect the Level 2 collision boxes and crocodile detection ranges.
 
 To try Level 3, complete Level 2 and choose **Continue to Level 3**. The briefing warns about toxic zones and can be dismissed while gameplay continues. Toxic water, plants, and mud use the shared contact-hazard system. Fog drains health at intervals while you remain inside it. Watch the gas-vent warning marker, move clear before the vent activates, and cross only after the gas dissipates. The crocodile patrols the eastern path; jump or run away if it starts chasing. Collect the herb, fruits, coins, and supply box along the route, then reach the exit to complete the level and unlock only Level 4. **Replay Level 3** resets player stats, score, crocodile, collectibles, and vent timing; **Main Menu** returns to the title. Press **F3** to inspect collision boxes, timed-hazard zones, and the crocodile detection radius. To verify game over, use `swampSurvivalGame.takePlayerDamage(100)` while playing.
+
+To try Level 4, complete Level 3 and choose **Continue to Level 4**. The briefing shows the mission and forest warning; dismiss it to explore the trail. Jump over the fallen trees, rocks, broken bridge, and swinging-vine collision areas. Spike markers pulse before activation; wait or jump past them. Enter the marked branch trigger areas to see a warning, then move out of the landing zone before the branch falls. Pitfalls apply damage at intervals while occupied. Thorn brush and deep mud use the shared contact-hazard system. The thorn-wolf and moss-stalker patrol, chase, and attack when approached; use their alert markers to react. Rune switches and sealed gates are visual puzzle placeholders and do not block the exit. Collect two herbs, two stamina fruits, four coins, and the supply box along the reachable route. The forest exit completes Level 4 and unlocks only Level 5. **Replay Level 4** resets traps, enemies, collectibles, player stats, and score; **Main Menu** returns to the title. Press **F3** to inspect collision boxes, trap zones, enemy detection ranges, and falling-branch trigger areas.
 
 ## Project structure
 
