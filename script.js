@@ -3,6 +3,9 @@
 
   const GAME_WIDTH = 1000;
   const GAME_HEIGHT = 600;
+  const LEVEL_ONE_EXIT = Object.freeze({
+    bounds: Object.freeze({ x: 900, y: 350, width: 96, height: 125 })
+  });
   const EMPTY_KEYS = new Set();
   const GAME_STATE = Object.freeze({
     MENU: "MENU",
@@ -76,7 +79,7 @@
       damage: 10,
       warning: "DANGER! THORNY BUSH",
       visual: "thorns",
-      bounds: Object.freeze({ x: 250, y: 428, width: 27, height: 41 })
+      bounds: Object.freeze({ x: 150, y: 428, width: 27, height: 41 })
     }),
     Object.freeze({
       id: "poisonous-water",
@@ -127,16 +130,16 @@
     Object.freeze([
       Object.freeze({
         id: "crocodile-southern-marshes",
-        x: 128,
+        x: 80,
         y: 382,
-        patrolMin: 128,
-        patrolMax: 205,
-        patrolSpeed: 28,
-        chaseSpeed: 68,
-        detectionRadius: 215,
-        loseRadius: 340,
-        attackRange: 54,
-        damage: 20
+        patrolMin: 80,
+        patrolMax: 120,
+        patrolSpeed: 20,
+        chaseSpeed: 46,
+        detectionRadius: 85,
+        loseRadius: 145,
+        attackRange: 44,
+        damage: 10
       })
     ]),
     Object.freeze([]),
@@ -156,9 +159,33 @@
       Object.freeze({
         id: "health-herb-marsh",
         type: COLLECTIBLE_TYPE.HEALTH_HERB,
-        x: 286,
+        x: 310,
         y: 416,
         width: 28,
+        height: 34
+      }),
+      Object.freeze({
+        id: "health-herb-east-marsh",
+        type: COLLECTIBLE_TYPE.HEALTH_HERB,
+        x: 376,
+        y: 416,
+        width: 28,
+        height: 34
+      }),
+      Object.freeze({
+        id: "survival-coin-west-marsh",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 340,
+        y: 414,
+        width: 24,
+        height: 30
+      }),
+      Object.freeze({
+        id: "stamina-fruit-west-marsh",
+        type: COLLECTIBLE_TYPE.STAMINA_FRUIT,
+        x: 476,
+        y: 416,
+        width: 30,
         height: 34
       }),
       Object.freeze({
@@ -178,6 +205,14 @@
         height: 30
       }),
       Object.freeze({
+        id: "survival-coin-east-marsh",
+        type: COLLECTIBLE_TYPE.SURVIVAL_COIN,
+        x: 700,
+        y: 414,
+        width: 24,
+        height: 30
+      }),
+      Object.freeze({
         id: "supply-box-marsh",
         type: COLLECTIBLE_TYPE.SUPPLY_BOX,
         x: 777,
@@ -190,6 +225,28 @@
     Object.freeze([]),
     Object.freeze([]),
     Object.freeze([])
+  ]);
+  const LEVEL_ONE_TUTORIAL = Object.freeze([
+    Object.freeze({
+      title: "WELCOME TO SWAMP SURVIVAL!",
+      message: "SURVIVE THE SWAMP AND REACH THE EXIT!",
+      controls: "A / LEFT ARROW – MOVE LEFT  ·  D / RIGHT ARROW – MOVE RIGHT"
+    }),
+    Object.freeze({
+      title: "Mind the obstacles.",
+      message: "Jump while grounded to clear rocks and fallen logs.",
+      controls: "SPACE / W / UP ARROW – JUMP"
+    }),
+    Object.freeze({
+      title: "Save your strength.",
+      message: "Run to move faster, but it drains stamina quickly.",
+      controls: "HOLD SHIFT – RUN"
+    }),
+    Object.freeze({
+      title: "Catch your breath.",
+      message: "Standing still on safe ground gradually restores stamina.",
+      controls: "STAND STILL – RECOVER STAMINA"
+    })
   ]);
 
   class StaminaManager {
@@ -521,7 +578,7 @@
   }
 
   const LEVELS = Object.freeze([
-    { name: "Southern Marshes", available: true },
+    { name: "Swamp Training", available: true },
     { name: "Sunken Causeway", available: false },
     { name: "The Drowned Grove", available: false },
     { name: "Blackwater Fen", available: false },
@@ -1944,7 +2001,7 @@
   class SwampRenderer {
     constructor(context) {
       this.context = context;
-      this.player = new Player(GAME_WIDTH / 2 - 29, GAME_HEIGHT - 247);
+      this.player = new Player(250, GAME_HEIGHT - 247);
       this.lilyPads = [
         { x: 105, y: 219, size: 1.08, phase: 0.2 },
         { x: 226, y: 287, size: 0.78, phase: 1.7 },
@@ -2061,6 +2118,7 @@
       ctx.drawImage(this.layers[2], 0, 0);
       this.drawWaterAnimations(ctx, time);
       this.drawTerrainHazards(ctx, time);
+      this.drawExit(ctx, time, game);
       this.drawVines(ctx, time);
       if (game.state !== GAME_STATE.MENU) {
         game.collectibles.drawItems(ctx, time);
@@ -2085,6 +2143,58 @@
       if (game.state !== GAME_STATE.MENU) {
         this.drawHud(ctx, game, time);
       }
+    }
+
+    drawExit(ctx, time, game) {
+      if (game.state === GAME_STATE.MENU || game.levels.currentIndex !== 0) {
+        return;
+      }
+
+      const bounds = LEVEL_ONE_EXIT.bounds;
+      const glow = ctx.createRadialGradient(950, 424, 4, 950, 424, 78);
+      glow.addColorStop(0, "rgba(186, 218, 124, 0.22)");
+      glow.addColorStop(1, "rgba(186, 218, 124, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(bounds.x - 26, bounds.y - 20, bounds.width + 52, bounds.height + 35);
+
+      ctx.save();
+      ctx.shadowColor = "rgba(185, 218, 126, 0.7)";
+      ctx.shadowBlur = 12 + (Math.sin(time * 2.4) + 1) * 3;
+      ctx.strokeStyle = "#b1bd79";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(919, 470);
+      ctx.lineTo(919, 397);
+      ctx.quadraticCurveTo(919, 379, 937, 379);
+      ctx.lineTo(964, 379);
+      ctx.quadraticCurveTo(981, 379, 981, 397);
+      ctx.lineTo(981, 470);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = "rgba(22, 46, 31, 0.88)";
+      ctx.fillRect(927, 399, 46, 45);
+      ctx.strokeStyle = "rgba(200, 220, 145, 0.75)";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(927.5, 399.5, 45, 44);
+      ctx.fillStyle = "#e3e5b6";
+      ctx.font = "bold 10px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("EXIT", 950, 421);
+
+      ctx.fillStyle = "#735c3a";
+      ctx.fillRect(906, 463, 91, 8);
+      ctx.fillStyle = "#a58a58";
+      for (let plank = 0; plank < 5; plank += 1) {
+        ctx.fillRect(908 + plank * 18, 464, 2, 6);
+      }
+      if (game.collisions.debugEnabled) {
+        ctx.strokeStyle = "#78d8c0";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bounds.x, bounds.y, bounds.width, bounds.height);
+      }
+      ctx.restore();
     }
 
     drawSky(ctx) {
@@ -3090,11 +3200,23 @@
       ctx.fillText(String(game.score).padStart(4, "0"), 797, 56);
       ctx.fillText(this.formatTime(game.elapsed), 884, 56);
 
-      ctx.fillStyle = "rgba(12, 20, 15, 0.72)";
-      ctx.fillRect(18, 83, 163, 28);
+      ctx.fillStyle = "rgba(12, 20, 15, 0.76)";
+      ctx.fillRect(407, 16, 365, 54);
+      ctx.strokeStyle = "rgba(221, 231, 202, 0.17)";
+      ctx.strokeRect(407.5, 16.5, 364, 53);
+      ctx.textAlign = "left";
       ctx.font = "9px 'DM Mono', Consolas, monospace";
       ctx.fillStyle = "#a9b49f";
-      ctx.fillText(`LEVEL  ${String(game.levels.number).padStart(2, "0")} / 05`, 31, 101);
+      ctx.fillText("OBJECTIVE", 423, 37);
+      ctx.font = "14px 'DM Mono', Consolas, monospace";
+      ctx.fillStyle = "#e0e5d6";
+      ctx.fillText(game.levels.currentIndex === 0 ? "REACH THE EXIT" : "SURVIVE THE WILDS", 423, 56);
+
+      ctx.fillStyle = "rgba(12, 20, 15, 0.72)";
+      ctx.fillRect(18, 83, 270, 28);
+      ctx.font = "9px 'DM Mono', Consolas, monospace";
+      ctx.fillStyle = "#a9b49f";
+      ctx.fillText(`LEVEL ${game.levels.number} - ${game.levels.current.name.toUpperCase()}`, 31, 101);
       this.drawHealthWarning(ctx, player, time);
       this.drawStaminaWarning(ctx, stamina, time, player.health <= 30 ? 116 : 82);
       this.drawTerrainWarning(ctx, game.hazardWarningMessage, game.hazardWarningTimer, time);
@@ -3249,6 +3371,14 @@
       this.volumeControl = document.getElementById("volume-control");
       this.volumeValue = document.getElementById("volume-value");
       this.audioStatus = document.getElementById("audio-status");
+      this.tutorialPanel = document.getElementById("tutorial-panel");
+      this.tutorialCount = document.getElementById("tutorial-count");
+      this.tutorialTitle = document.getElementById("tutorial-title");
+      this.tutorialMessage = document.getElementById("tutorial-message");
+      this.tutorialControls = document.getElementById("tutorial-controls");
+      this.tutorialNextButton = document.getElementById("tutorial-next");
+      this.tutorialActive = false;
+      this.tutorialStep = 0;
 
       this.levels = new LevelManager(LEVELS);
       this.renderer = new SwampRenderer(this.context);
@@ -3277,6 +3407,19 @@
           this.handleNamedAction(button.dataset.action);
         }
       });
+      this.tutorialPanel.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-tutorial-action]");
+        if (!button) {
+          return;
+        }
+
+        this.audio.playUiSound();
+        if (button.dataset.tutorialAction === "next") {
+          this.advanceTutorial();
+        } else if (button.dataset.tutorialAction === "skip") {
+          this.dismissTutorial();
+        }
+      });
 
       this.renderLevelOptions();
       this.updateSettingsInterface();
@@ -3303,6 +3446,11 @@
         this.enemies.forEach((enemy) => {
           enemy.update(deltaTime, this.renderer.player, this.collisions, this);
         });
+        if (this.state === GAME_STATE.PLAYING
+          && this.levels.currentIndex === 0
+          && CollisionManager.intersects(this.renderer.player.getBounds(), LEVEL_ONE_EXIT.bounds)) {
+          this.completeLevel();
+        }
       } else if (this.state === GAME_STATE.MENU) {
         this.renderer.player.update(deltaTime, EMPTY_KEYS, false);
       }
@@ -3496,6 +3644,7 @@
       this.renderer.player.reset();
       this.collisions.resetContacts();
       this.menuHistory = [];
+      this.configureTutorial(index === 0);
       this.audio.ensureContext();
       this.setState(GAME_STATE.PLAYING);
     }
@@ -3504,11 +3653,12 @@
       if (this.levels.advance()) {
         this.configureEnemiesForLevel(this.levels.currentIndex);
         this.collectibles.configureLevel(this.levels.currentIndex);
-        this.renderer.player.resetHealth();
-        this.renderer.player.stamina.resetStamina();
+        this.renderer.player.reset();
+        this.elapsed = 0;
         this.hazardWarningMessage = "";
         this.hazardWarningTimer = 0;
         this.collisions.resetContacts();
+        this.configureTutorial(false);
         this.setState(GAME_STATE.PLAYING);
       } else {
         this.setState(GAME_STATE.MENU);
@@ -3520,7 +3670,14 @@
     }
 
     completeLevel() {
+      if (this.state !== GAME_STATE.PLAYING) {
+        return false;
+      }
+
+      this.levels.unlock(this.levels.currentIndex + 1);
+      this.renderLevelOptions();
       this.setState(GAME_STATE.LEVEL_COMPLETE);
+      return true;
     }
 
     endGame() {
@@ -3594,6 +3751,53 @@
       this.updateInterface();
     }
 
+    configureTutorial(enabled) {
+      this.tutorialActive = enabled;
+      this.tutorialStep = 0;
+      if (enabled) {
+        this.renderTutorialStep();
+      }
+      this.updateTutorialVisibility();
+    }
+
+    renderTutorialStep() {
+      const step = LEVEL_ONE_TUTORIAL[this.tutorialStep];
+      this.tutorialCount.textContent = this.tutorialStep === 0
+        ? "BRIEFING"
+        : `FIELD NOTE ${this.tutorialStep} / ${LEVEL_ONE_TUTORIAL.length - 1}`;
+      this.tutorialTitle.textContent = step.title;
+      this.tutorialMessage.textContent = step.message;
+      this.tutorialControls.textContent = step.controls;
+      this.tutorialNextButton.textContent = this.tutorialStep === LEVEL_ONE_TUTORIAL.length - 1
+        ? "FINISH TUTORIAL"
+        : "NEXT TIP";
+    }
+
+    advanceTutorial() {
+      if (!this.tutorialActive) {
+        return;
+      }
+
+      if (this.tutorialStep === LEVEL_ONE_TUTORIAL.length - 1) {
+        this.dismissTutorial();
+        return;
+      }
+
+      this.tutorialStep += 1;
+      this.renderTutorialStep();
+    }
+
+    dismissTutorial() {
+      this.tutorialActive = false;
+      this.updateTutorialVisibility();
+    }
+
+    updateTutorialVisibility() {
+      if (this.tutorialPanel) {
+        this.tutorialPanel.hidden = !this.tutorialActive || this.state !== GAME_STATE.PLAYING;
+      }
+    }
+
     updateInterface() {
       const level = this.levels.current;
       this.locationLabel.textContent = level.name.toUpperCase();
@@ -3610,6 +3814,7 @@
       const menuOpen = this.state === GAME_STATE.MENU;
       document.body.classList.toggle("menu-mode", menuOpen);
       this.mainMenu.hidden = !menuOpen;
+      this.updateTutorialVisibility();
 
       if (menuOpen) {
         this.overlay.classList.add("is-hidden");
@@ -3625,15 +3830,17 @@
           copy: "The marsh can wait. Regroup, then pick up where you left off.",
           button: "Resume expedition",
           action: null,
-          secondary: "Return to title",
-          secondaryAction: "menu",
+          secondary: "Restart level",
+          secondaryAction: "restart",
+          tertiary: "Return to title",
+          tertiaryAction: "menu",
           hint: "<kbd>ENTER</kbd> TO RESUME <span>·</span> <kbd>ESC</kbd> TO CONTINUE"
         },
         [GAME_STATE.LEVEL_COMPLETE]: {
-          kicker: "AREA SECURED",
-          title: "A step <em>forward.</em>",
-          copy: "You made it through this stretch of the marsh. Catch your breath before the next leg.",
-          button: "Continue",
+          kicker: "SWAMP TRAINING",
+          title: `LEVEL ${this.levels.number} <em>COMPLETED!</em>`,
+          copy: `Final score: ${this.score}. You survived the swamp and reached the exit.`,
+          button: "CONTINUE",
           action: "next",
           secondary: "Return to title",
           secondaryAction: "menu",
@@ -3686,6 +3893,14 @@
         secondaryButton.dataset.action = overlayCopy.secondaryAction;
         secondaryButton.textContent = overlayCopy.secondary;
         this.overlayActions.append(secondaryButton);
+      }
+      if (overlayCopy.tertiary) {
+        const tertiaryButton = document.createElement("button");
+        tertiaryButton.className = "secondary-button";
+        tertiaryButton.type = "button";
+        tertiaryButton.dataset.action = overlayCopy.tertiaryAction;
+        tertiaryButton.textContent = overlayCopy.tertiary;
+        this.overlayActions.append(tertiaryButton);
       }
     }
   }

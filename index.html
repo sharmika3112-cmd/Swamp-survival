@@ -47,6 +47,19 @@
               <p class="overlay-hint" id="overlay-hint"><kbd>ENTER</kbd> TO BEGIN <span>·</span> <kbd>ESC</kbd> TO PAUSE</p>
             </div>
           </section>
+          <section class="tutorial-panel" id="tutorial-panel" aria-live="polite" aria-labelledby="tutorial-title" hidden>
+            <div class="tutorial-kicker">
+              <span>FIELD GUIDE</span>
+              <span id="tutorial-count">BRIEFING</span>
+            </div>
+            <h2 id="tutorial-title"></h2>
+            <p id="tutorial-message"></p>
+            <p class="tutorial-controls" id="tutorial-controls"></p>
+            <div class="tutorial-actions">
+              <button class="tutorial-next" id="tutorial-next" type="button" data-tutorial-action="next">NEXT TIP</button>
+              <button class="tutorial-skip" type="button" data-tutorial-action="skip">SKIP TUTORIAL</button>
+            </div>
+          </section>
           <p class="canvas-coordinates" aria-hidden="true">SOUTHERN MARSHES <span>•</span> 04° 18' N</p>
           <p class="canvas-version" aria-hidden="true">FIELD KIT <span>0.1.0</span></p>
         </div>

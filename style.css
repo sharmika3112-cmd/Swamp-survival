@@ -270,6 +270,99 @@ button {
 .overlay-actions {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tutorial-panel {
+  position: absolute;
+  z-index: 3;
+  top: 124px;
+  left: 18px;
+  width: min(340px, calc(100% - 36px));
+  padding: 15px 17px 13px;
+  border: 1px solid rgba(202, 220, 159, 0.3);
+  border-radius: 3px;
+  background: rgba(15, 26, 19, 0.92);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.27);
+  pointer-events: none;
+}
+
+.tutorial-kicker,
+.tutorial-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tutorial-kicker {
+  color: #a9bb73;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+}
+
+.tutorial-kicker span:last-child {
+  color: #7f8e78;
+}
+
+.tutorial-panel h2 {
+  margin: 11px 0 5px;
+  color: #edf0e4;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.tutorial-panel p {
+  margin: 0;
+  color: #b6c0ad;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.tutorial-panel .tutorial-controls {
+  margin-top: 8px;
+  color: #d3d9b8;
+  font-family: var(--mono);
+  font-size: 9px;
+}
+
+.tutorial-actions {
+  justify-content: flex-start;
+  gap: 9px;
+  margin-top: 12px;
+}
+
+.tutorial-actions button {
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid rgba(202, 220, 159, 0.3);
+  border-radius: 2px;
+  color: #dbe3c8;
+  background: rgba(173, 194, 123, 0.12);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  pointer-events: auto;
+  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.tutorial-actions .tutorial-next {
+  border-color: rgba(179, 199, 130, 0.68);
+  color: #182017;
+  background: #b4c282;
+}
+
+.tutorial-actions button:hover {
+  border-color: rgba(220, 233, 178, 0.8);
+  background: #c7d293;
+  transform: translateY(-1px);
+}
+
+.tutorial-actions button:focus-visible {
+  outline: 2px solid #e1e9bb;
+  outline-offset: 2px;
 }
 
 .primary-button,
@@ -450,6 +543,22 @@ kbd {
   .scene-heading {
     min-height: 76px;
     padding: 13px 15px;
+  }
+
+  .tutorial-panel {
+    top: 66px;
+    left: 12px;
+    width: min(310px, calc(100% - 24px));
+    padding: 12px;
+  }
+
+  .tutorial-panel h2 {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .tutorial-panel p {
+    font-size: 10px;
   }
 
   .lower-bar {

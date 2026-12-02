@@ -28,6 +28,9 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - The crocodile is configured per level, uses the shared collision manager and player damage system, and shows its hitbox and detection radius in F3 debug mode.
 - Added reusable collectibles for health herbs, stamina fruit, survival coins, and supply boxes, with capped rewards, one-time pickup, floating messages, and pooled collection particles.
 - Collectible placement is configured per level; restarting a level restores collected items, and F3 shows their collision boxes.
+- Completed Level 1, **Swamp Training**, with a safe left-side starting point, a dismissible step-by-step tutorial, a visible exit gate, and an exit objective.
+- Level 1 includes two health herbs, two stamina fruits, three survival coins, a supply box, beginner-friendly hazards and obstacles, and a slower crocodile positioned away from the starting area.
+- Reaching the Level 1 gate displays the completion screen and final score, then unlocks only Level 2. Restart Level is available from the pause screen.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
 - Keyboard controls reference and Escape navigation between menu panels.
@@ -50,6 +53,7 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - **F3:** Toggle collision debug boxes.
 - **Rest:** Stand still on the ground to recover 12 stamina per second.
 - Walking consumes 1 stamina per second; each successful jump costs 8 stamina.
+- **Escape:** Pause, then choose **Restart level** to reset the current level.
 Health and damage can be tested from the browser console while playing:
 
 ```js
@@ -59,7 +63,7 @@ swampSurvivalGame.healPlayer(10);
 swampSurvivalGame.takePlayerDamage(100); // game over
 ```
 
-The reusable damage API is ready for future hazards and enemies. The remaining playable levels are not implemented yet.
+The reusable damage API is ready for future hazards and enemies. Levels 2–5 remain progression scaffolds for future phases.
 
 Collision objects can be added from the browser console while playing. This places a strong hazard directly on the player's current hitbox; it damages once on contact and can be removed afterward:
 
@@ -80,9 +84,13 @@ To try the built-in terrain hazards, start the level and move into the marked po
 
 Built-in hazard damage is 10 for thorns and poisonous water, 12 for unstable ground, 14 for deep mud, and 20 for the toxic plant. Entering a hazard also shows its warning briefly near the top of the Canvas.
 
-To test the crocodile, start Level 1 and watch it patrol the left side of the trail. Move toward it to trigger its chase alert; stay close to see the bite animation and damage, or jump/run away to escape. Each bite deals 20 damage with a 1.8-second enemy cooldown, in addition to the player's existing damage cooldown. Re-enter bite range to test it. Press **F3** to view the crocodile hitbox and its detection-radius circle.
+To test the crocodile, start Level 1 and move back toward the western trail to approach it. Its slow patrol and short detection radius give the player time to react; move close enough to trigger its chase alert, then jump or run away. Press **F3** to view the crocodile hitbox and its detection-radius circle.
 
-To test collectibles, touch the herb near the western boulder for up to 20 health, the fruit near the deep-mud patch for up to 25 stamina, the coin near the eastern boulder for 10 score, and the supply box before the eastern log for 15 health and 15 stamina. Items disappear when collected and cannot be collected twice; restart Level 1 to restore them. Rewards are capped at 100 health or stamina. Press **F3** to see collectible collision boxes.
+To test Level 1, choose **Start Game** or select **Swamp Training** from Level Select. The tutorial starts with the welcome and mission, then advances one control tip at a time; **Next Tip** advances it, **Finish Tutorial** completes it, and **Skip Tutorial** dismisses it without pausing gameplay. Walk right, jump over obstacles, and use Shift sparingly. The upper HUD shows health, stamina, score, elapsed time, the level name, and the **REACH THE EXIT** objective.
+
+Collect the two herbs for up to 20 health each, the two stamina fruits for up to 25 stamina each, the three coins for 10 score each, and the supply box for 15 health and 15 stamina. The items are spread along the trail and disappear after collection. Rewards are capped at 100 health or stamina.
+
+Reach the glowing **EXIT** gate at the far right to see **LEVEL 1 COMPLETED!** and the final score. Choose **Continue** to start Level 2; only that next level is unlocked. Press **Escape** and choose **Restart level** to restart Level 1, resetting player stats, score, enemies, and collectibles. Press **F3** to inspect collision boxes, including the exit.
 
 ## Project structure
 
