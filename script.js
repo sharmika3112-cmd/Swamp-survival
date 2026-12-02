@@ -986,6 +986,11 @@
       title: "Catch your breath.",
       message: "Standing still on safe ground gradually restores stamina.",
       controls: "STAND STILL – RECOVER STAMINA"
+    }),
+    Object.freeze({
+      title: "Try the pressure plate.",
+      message: "Step onto the wooden plate to open an optional shortcut. You can also jump past its gate.",
+      controls: "STAND ON THE PLATE – NO BUTTON REQUIRED"
     })
   ]);
   const LEVEL_TWO_BRIEFING = Object.freeze([
@@ -1364,6 +1369,551 @@
         && first.x + first.width > second.x
         && first.y < second.y + second.height
         && first.y + first.height > second.y;
+    }
+  }
+
+  class EnvironmentalSwitch {
+    constructor(config) {
+      this.id = config.id;
+      this.type = config.type;
+      this.bounds = { ...config.bounds };
+      this.interactionRange = config.interactionRange || 80;
+      this.label = config.label || "SWITCH";
+      this.order = config.order || 0;
+      this.activated = false;
+      this.animationTime = 0;
+    }
+
+    update(deltaTime) {
+      this.animationTime += deltaTime;
+    }
+
+    getCenter() {
+      return {
+        x: this.bounds.x + this.bounds.width / 2,
+        y: this.bounds.y + this.bounds.height / 2
+      };
+    }
+  }
+
+  class PuzzleGate {
+    constructor(config) {
+      this.id = config.id;
+      this.style = config.style;
+      this.label = config.label || "SEALED GATE";
+      this.bounds = { ...config.bounds };
+      this.visualBounds = config.visualBounds ? { ...config.visualBounds } : this.bounds;
+      this.openDuration = 0.8;
+      this.openProgress = 0;
+      this.opening = false;
+      this.opened = false;
+    }
+
+    update(deltaTime) {
+      if (!this.opening || this.opened) {
+        return false;
+      }
+
+      this.openProgress = Math.min(1, this.openProgress + deltaTime / this.openDuration);
+      if (this.openProgress < 1) {
+        return false;
+      }
+
+      this.opening = false;
+      this.opened = true;
+      return true;
+    }
+  }
+
+  class EnvironmentalPuzzleManager {
+    constructor(collisionManager) {
+      this.collisionManager = collisionManager;
+      this.switches = [];
+      this.switchById = new Map();
+      this.gates = [];
+      this.gateById = new Map();
+      this.puzzles = [];
+      this.particles = [];
+    }
+
+    configureLevel(levelIndex) {
+      const config = LEVEL_PUZZLE_CONFIGS[levelIndex];
+      this.switches = (config ? config.switches : []).map((item) => new EnvironmentalSwitch(item));
+      this.switchById = new Map(this.switches.map((item) => [item.id, item]));
+      this.gates = (config ? config.gates : []).map((item) => new PuzzleGate(item));
+      this.gateById = new Map(this.gates.map((item) => [item.id, item]));
+      this.puzzles = (config ? config.puzzles : []).map((item) => ({
+        ...item,
+        switchIds: [...item.switchIds],
+        progress: 0,
+        completed: false
+      }));
+      this.particles = [];
+
+      this.puzzles.forEach((puzzle) => {
+        if (!puzzle.switchIds.every((id) => this.switchById.has(id)) || !this.gateById.has(puzzle.gateId)) {
+          throw new Error(`Puzzle configuration is incomplete: ${puzzle.id}`);
+        }
+      });
+
+      this.gates.forEach((gate) => {
+        this.collisionManager.addObject({
+          id: gate.id,
+          type: "solid",
+          bounds: gate.bounds
+        });
+        this.collisionManager.levelObjectIds.add(gate.id);
+      });
+    }
+
+    update(deltaTime, player, game) {
+      this.switches.forEach((item) => item.update(deltaTime));
+      this.gates.forEach((gate) => {
+        if (gate.update(deltaTime)) {
+          this.collisionManager.removeObject(gate.id);
+        }
+      });
+      this.updatePressurePlates(player, game);
+      this.updateParticles(deltaTime);
+    }
+
+    updatePressurePlates(player, game) {
+      if (!player.grounded || player.health <= 0) {
+        return;
+      }
+
+      this.switches.forEach((item) => {
+        if (item.type !== "pressure-plate" || item.activated
+          || !CollisionManager.intersects(player.getBounds(), item.bounds)) {
+          return;
+        }
+
+        const puzzle = this.puzzles.find((entry) => (
+          !entry.completed && entry.switchIds.includes(item.id)
+        ));
+        if (puzzle) {
+          this.activatePuzzleSwitch(puzzle, item, game);
+        }
+      });
+    }
+
+    interact(player, game) {
+      if (game.state !== GAME_STATE.PLAYING || game.introPending || player.health <= 0) {
+        return false;
+      }
+
+      const item = this.getNearbySwitch(player);
+      if (!item) {
+        return false;
+      }
+      const puzzle = this.puzzles.find((entry) => (
+        !entry.completed && entry.switchIds.includes(item.id)
+      ));
+      return puzzle ? this.activatePuzzleSwitch(puzzle, item, game) : false;
+    }
+
+    getNearbySwitch(player) {
+      const playerBounds = player.getBounds();
+      const playerCenter = {
+        x: playerBounds.x + playerBounds.width / 2,
+        y: playerBounds.y + playerBounds.height / 2
+      };
+      let closest = null;
+      let closestDistance = Infinity;
+
+      this.switches.forEach((item) => {
+        if (item.type === "pressure-plate" || item.activated) {
+          return;
+        }
+        const center = item.getCenter();
+        const distance = Math.hypot(center.x - playerCenter.x, center.y - playerCenter.y);
+        if (distance <= item.interactionRange && distance < closestDistance) {
+          closest = item;
+          closestDistance = distance;
+        }
+      });
+      return closest;
+    }
+
+    activatePuzzleSwitch(puzzle, item, game) {
+      if (puzzle.completed) {
+        return false;
+      }
+
+      if (puzzle.type === "sequence") {
+        const expectedId = puzzle.switchIds[puzzle.progress];
+        if (item.id !== expectedId) {
+          puzzle.progress = 0;
+          puzzle.switchIds.forEach((id) => {
+            this.switchById.get(id).activated = false;
+          });
+          game.showWarning("WRONG SEQUENCE! TRY AGAIN.", 2.8, 4);
+          game.audio.playUiSound();
+          return false;
+        }
+
+        item.activated = true;
+        puzzle.progress += 1;
+        game.audio.playUiSound();
+        if (puzzle.progress === puzzle.switchIds.length) {
+          this.completePuzzle(puzzle, game);
+        } else {
+          game.showWarning(`CORRECT SEQUENCE: ${puzzle.progress}/${puzzle.switchIds.length}`, 2.2, 4);
+        }
+        return true;
+      }
+
+      if (item.activated) {
+        return false;
+      }
+
+      item.activated = true;
+      game.audio.playUiSound();
+      if (puzzle.type === "mechanism") {
+        const activatedCount = puzzle.switchIds.filter((id) => this.switchById.get(id).activated).length;
+        if (activatedCount === puzzle.switchIds.length) {
+          this.completePuzzle(puzzle, game);
+        } else {
+          game.showWarning("SWITCH ACTIVATED! FIND THE REMAINING SWITCHES.", 2.2, 4);
+        }
+      } else {
+        this.completePuzzle(puzzle, game);
+      }
+      return true;
+    }
+
+    completePuzzle(puzzle, game) {
+      if (puzzle.completed) {
+        return;
+      }
+
+      puzzle.completed = true;
+      const gate = this.gateById.get(puzzle.gateId);
+      (puzzle.clearsHazards || []).forEach((id) => {
+        this.collisionManager.removeObject(id);
+      });
+      if (!gate.opened && !gate.opening) {
+        gate.opening = true;
+        this.spawnCompletionParticles(gate.bounds);
+      }
+      const message = puzzle.requiredForExit
+        ? "FINAL MECHANISM COMPLETE! GATE UNLOCKED!"
+        : "PUZZLE COMPLETED! GATE UNLOCKED!";
+      game.showWarning(message, 3.2, 4);
+      game.audio.playUiSound();
+    }
+
+    canExit() {
+      return this.puzzles
+        .filter((puzzle) => puzzle.requiredForExit)
+        .every((puzzle) => puzzle.completed && this.gateById.get(puzzle.gateId).opened);
+    }
+
+    updateParticles(deltaTime) {
+      this.particles = this.particles.filter((particle) => {
+        particle.life -= deltaTime;
+        particle.x += particle.velocityX * deltaTime;
+        particle.y += particle.velocityY * deltaTime;
+        particle.velocityY += 22 * deltaTime;
+        return particle.life > 0;
+      });
+    }
+
+    spawnCompletionParticles(bounds) {
+      const centerX = bounds.x + bounds.width / 2;
+      const centerY = bounds.y + bounds.height / 2;
+      for (let index = 0; index < 18; index += 1) {
+        const angle = (Math.PI * 2 * index) / 18;
+        const speed = 28 + (index % 4) * 9;
+        this.particles.push({
+          x: centerX,
+          y: centerY,
+          velocityX: Math.cos(angle) * speed,
+          velocityY: Math.sin(angle) * speed - 12,
+          life: 0.7 + (index % 3) * 0.12,
+          maxLife: 0.94
+        });
+      }
+    }
+
+    draw(ctx, time, player, game) {
+      this.puzzles.forEach((puzzle) => {
+        if (puzzle.completed && puzzle.safePath) {
+          this.drawSafePath(ctx, puzzle.safePath);
+        }
+      });
+      this.gates.forEach((gate) => this.drawGate(ctx, gate, time));
+      this.switches.forEach((item) => this.drawSwitch(ctx, item, time));
+      this.puzzles.forEach((puzzle) => this.drawProgress(ctx, puzzle));
+      this.drawParticles(ctx);
+      if (game.collisions.debugEnabled) {
+        this.drawDebug(ctx);
+      }
+    }
+
+    drawSafePath(ctx, bounds) {
+      ctx.save();
+      ctx.fillStyle = "rgba(55, 74, 51, 0.96)";
+      ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+      ctx.strokeStyle = "rgba(157, 190, 130, 0.88)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bounds.x + 1, bounds.y + 1, bounds.width - 2, bounds.height - 2);
+      ctx.strokeStyle = "rgba(112, 145, 105, 0.8)";
+      ctx.lineWidth = 1;
+      for (let plank = 1; plank < 4; plank += 1) {
+        const x = bounds.x + plank * (bounds.width / 4);
+        ctx.beginPath();
+        ctx.moveTo(x, bounds.y + 3);
+        ctx.lineTo(x, bounds.y + bounds.height - 3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawInteractionPrompt(ctx, player, game) {
+      if (game.state !== GAME_STATE.PLAYING || game.introPending || player.health <= 0) {
+        return;
+      }
+
+      const nearbySwitch = this.getNearbySwitch(player);
+      const nearbyPlate = this.getNearbyPlate(player);
+      if (nearbySwitch) {
+        this.drawPrompt(ctx, nearbySwitch, "PRESS E TO ACTIVATE");
+      } else if (nearbyPlate) {
+        this.drawPrompt(ctx, nearbyPlate, "STEP ON PRESSURE PLATE");
+      }
+    }
+
+    getNearbyPlate(player) {
+      const playerBounds = player.getBounds();
+      const playerCenterX = playerBounds.x + playerBounds.width / 2;
+      return this.switches.find((item) => (
+        item.type === "pressure-plate"
+        && !item.activated
+        && Math.abs(item.getCenter().x - playerCenterX) <= item.interactionRange
+      )) || null;
+    }
+
+    drawGate(ctx, gate, time) {
+      if (gate.opened) {
+        return;
+      }
+
+      const bounds = gate.visualBounds;
+      const progress = gate.openProgress;
+      const lift = progress * (bounds.height + 16);
+      const centerX = bounds.x + bounds.width / 2;
+      const width = Math.max(bounds.width + 26, 58);
+      const top = bounds.y - lift;
+      const color = gate.style === "final" || gate.style === "ancient"
+        ? "#9ccaa1"
+        : gate.style === "stone"
+          ? "#a5a58a"
+          : "#b4975e";
+      const pulse = 0.72 + (Math.sin(time * 3.2) + 1) * 0.12;
+
+      ctx.save();
+      ctx.globalAlpha = 1 - progress * 0.36;
+      ctx.shadowColor = gate.opening ? "#c4e6a1" : "rgba(151, 187, 129, 0.32)";
+      ctx.shadowBlur = gate.opening ? 18 + pulse * 8 : 7;
+      ctx.fillStyle = "rgba(12, 21, 16, 0.94)";
+      ctx.fillRect(centerX - width / 2, top + 8, width, bounds.height - 8);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = gate.style === "final" ? 4 : 3;
+      ctx.strokeRect(centerX - width / 2, top + 8, width, bounds.height - 8);
+      ctx.shadowBlur = 0;
+
+      if (gate.style === "wood") {
+        ctx.strokeStyle = "#795f39";
+        ctx.lineWidth = 3;
+        for (let bar = 0; bar < 4; bar += 1) {
+          const x = centerX - width / 2 + 9 + bar * ((width - 18) / 3);
+          ctx.beginPath();
+          ctx.moveTo(x, top + 12);
+          ctx.lineTo(x, top + bounds.height - 4);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(centerX - width / 2 + 3, top + 24);
+        ctx.lineTo(centerX + width / 2 - 3, top + 24);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        for (let bar = 0; bar < 4; bar += 1) {
+          const x = centerX - width / 2 + 9 + bar * ((width - 18) / 3);
+          ctx.beginPath();
+          ctx.moveTo(x, top + 15);
+          ctx.lineTo(x, top + bounds.height - 4);
+          ctx.stroke();
+        }
+        ctx.fillStyle = `rgba(186, 235, 156, ${0.42 + pulse * 0.26})`;
+        ctx.beginPath();
+        ctx.arc(centerX, top + bounds.height * 0.56, 5 + pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "rgba(9, 15, 11, 0.9)";
+      ctx.fillRect(centerX - width / 2 - 5, top + 2, width + 10, 10);
+      ctx.fillStyle = color;
+      ctx.font = "7px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(gate.label, centerX, top + 7);
+      ctx.restore();
+    }
+
+    drawSwitch(ctx, item, time) {
+      const bounds = item.bounds;
+      const center = item.getCenter();
+      const pulse = 0.65 + (Math.sin(time * 3 + item.animationTime) + 1) * 0.14;
+      const activeColor = item.activated ? "#c4ed9e" : "#c2ad70";
+      ctx.save();
+      ctx.fillStyle = "rgba(8, 13, 10, 0.38)";
+      ctx.beginPath();
+      ctx.ellipse(center.x, bounds.y + bounds.height + 2, bounds.width * 0.72, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (item.type === "pressure-plate") {
+        const pressed = item.activated ? 3 : 0;
+        ctx.fillStyle = item.activated ? "#8f7547" : "#755d3c";
+        ctx.fillRect(bounds.x, bounds.y + pressed, bounds.width, bounds.height - pressed);
+        ctx.strokeStyle = item.activated ? "#d7c27c" : "#a7905b";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bounds.x + 0.5, bounds.y + pressed + 0.5, bounds.width - 1, bounds.height - pressed - 1);
+        for (let plank = 1; plank < 4; plank += 1) {
+          const x = bounds.x + plank * (bounds.width / 4);
+          ctx.beginPath();
+          ctx.moveTo(x, bounds.y + pressed + 2);
+          ctx.lineTo(x, bounds.y + bounds.height - 2);
+          ctx.stroke();
+        }
+      } else if (item.type === "lever") {
+        ctx.fillStyle = "#514a37";
+        ctx.fillRect(bounds.x + 4, bounds.y + bounds.height - 13, bounds.width - 8, 12);
+        ctx.strokeStyle = "#ab9a68";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bounds.x + 4.5, bounds.y + bounds.height - 12.5, bounds.width - 9, 11);
+        ctx.save();
+        ctx.translate(center.x, bounds.y + bounds.height - 12);
+        ctx.rotate(item.activated ? -0.78 : -0.22 + Math.sin(time * 1.8) * 0.04);
+        ctx.strokeStyle = item.activated ? "#c4ed9e" : "#b8a56e";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -bounds.height * 0.66);
+        ctx.stroke();
+        ctx.fillStyle = activeColor;
+        ctx.beginPath();
+        ctx.arc(0, -bounds.height * 0.66, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        const stone = item.type === "stone" || item.type === "ancient";
+        const orbY = bounds.y + (stone ? 11 : 13);
+        const glow = ctx.createRadialGradient(center.x, orbY, 1, center.x, orbY, item.activated ? 28 : 19);
+        glow.addColorStop(0, item.activated
+          ? "rgba(199, 248, 159, 0.48)"
+          : `rgba(183, 210, 121, ${0.22 * pulse})`);
+        glow.addColorStop(1, "rgba(132, 190, 105, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(center.x - 30, orbY - 30, 60, 60);
+        ctx.fillStyle = item.activated ? "#637d52" : stone ? "#41473c" : "#304e3b";
+        ctx.fillRect(bounds.x + 3, bounds.y + bounds.height - 13, bounds.width - 6, 13);
+        ctx.strokeStyle = item.activated ? "#bfd99b" : "#85866b";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bounds.x + 3.5, bounds.y + bounds.height - 12.5, bounds.width - 7, 12);
+        ctx.fillStyle = item.activated ? "#d4f4a8" : `rgba(193, 221, 130, ${pulse})`;
+        ctx.beginPath();
+        ctx.arc(center.x, orbY, item.activated ? 6 : 5, 0, Math.PI * 2);
+        ctx.fill();
+        if (item.order) {
+          ctx.font = "bold 8px 'DM Mono', Consolas, monospace";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#e5dfbf";
+          ctx.fillText(String(item.order), center.x, bounds.y + bounds.height - 4);
+        }
+      }
+
+      ctx.font = "7px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = item.activated ? "#d3ebaf" : "rgba(224, 222, 186, 0.78)";
+      ctx.fillText(item.activated ? "ACTIVE" : item.label, center.x, bounds.y - 5);
+      ctx.restore();
+    }
+
+    drawProgress(ctx, puzzle) {
+      const relatedSwitches = puzzle.switchIds.map((id) => this.switchById.get(id));
+      const gate = this.gateById.get(puzzle.gateId);
+      const centerX = gate.bounds.x + gate.bounds.width / 2;
+      const top = gate.visualBounds.y - 24;
+      const completedCount = puzzle.type === "sequence"
+        ? puzzle.progress
+        : relatedSwitches.filter((item) => item.activated).length;
+      const text = `${puzzle.label} ${completedCount}/${relatedSwitches.length}`;
+      const width = Math.max(108, text.length * 5.2 + 18);
+
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 17, 13, 0.84)";
+      ctx.strokeStyle = puzzle.completed ? "rgba(190, 226, 150, 0.72)" : "rgba(203, 195, 144, 0.42)";
+      ctx.lineWidth = 1;
+      ctx.fillRect(centerX - width / 2, top, width, 18);
+      ctx.strokeRect(centerX - width / 2 + 0.5, top + 0.5, width - 1, 17);
+      ctx.font = "7px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = puzzle.completed ? "#d5efb1" : "#ddd8b3";
+      ctx.fillText(puzzle.completed ? `${puzzle.label} OPEN` : text, centerX, top + 9);
+      ctx.restore();
+    }
+
+    drawPrompt(ctx, item, message) {
+      const center = item.getCenter();
+      const width = message.length > 20 ? 178 : 158;
+      const x = Math.max(8, Math.min(GAME_WIDTH - width - 8, center.x - width / 2));
+      const y = Math.max(118, item.bounds.y - 34);
+      ctx.save();
+      ctx.fillStyle = "rgba(10, 17, 13, 0.94)";
+      ctx.strokeStyle = "rgba(196, 221, 151, 0.78)";
+      ctx.lineWidth = 1;
+      ctx.fillRect(x, y, width, 23);
+      ctx.strokeRect(x + 0.5, y + 0.5, width - 1, 22);
+      ctx.font = "bold 8px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#d9e7b5";
+      ctx.fillText(message, x + width / 2, y + 12);
+      ctx.restore();
+    }
+
+    drawParticles(ctx) {
+      this.particles.forEach((particle) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+        ctx.fillStyle = "#d7f0a2";
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    drawDebug(ctx) {
+      ctx.save();
+      ctx.strokeStyle = "#d9c86d";
+      ctx.fillStyle = "rgba(217, 200, 109, 0.1)";
+      ctx.font = "9px Consolas, monospace";
+      this.switches.forEach((item) => {
+        const center = item.getCenter();
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, item.interactionRange, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillRect(item.bounds.x, item.bounds.y, item.bounds.width, item.bounds.height);
+        ctx.strokeRect(item.bounds.x, item.bounds.y, item.bounds.width, item.bounds.height);
+        ctx.fillText(item.id, item.bounds.x, item.bounds.y - 7);
+      });
+      ctx.restore();
     }
   }
 
@@ -1764,6 +2314,211 @@
     { name: "The Forgotten Forest", available: false, spawnX: 55, spawnY: 353 },
     { name: "Ultimate Survival", available: false, spawnX: 55, spawnY: 353 }
   ]);
+  const LEVEL_PUZZLE_CONFIGS = Object.freeze([
+    Object.freeze({
+      switches: Object.freeze([
+        Object.freeze({
+          id: "training-pressure-plate",
+          type: "pressure-plate",
+          bounds: Object.freeze({ x: 330, y: 456, width: 46, height: 12 }),
+          label: "STEP ON PLATE"
+        })
+      ]),
+      gates: Object.freeze([
+        Object.freeze({
+          id: "training-shortcut-gate",
+          style: "wood",
+          label: "SHORTCUT",
+          visualBounds: Object.freeze({ x: 472, y: 337, width: 58, height: 131 }),
+          bounds: Object.freeze({ x: 486, y: 442, width: 30, height: 26 })
+        })
+      ]),
+      puzzles: Object.freeze([
+        Object.freeze({
+          id: "training-pressure-puzzle",
+          type: "pressure-plate",
+          label: "TRAINING PLATE",
+          switchIds: Object.freeze(["training-pressure-plate"]),
+          gateId: "training-shortcut-gate"
+        })
+      ])
+    }),
+    Object.freeze({
+      switches: Object.freeze([
+        Object.freeze({
+          id: "causeway-lever",
+          type: "lever",
+          bounds: Object.freeze({ x: 150, y: 382, width: 30, height: 50 }),
+          interactionRange: 82,
+          label: "CAUSEWAY LEVER"
+        })
+      ]),
+      gates: Object.freeze([
+        Object.freeze({
+          id: "causeway-shortcut-gate",
+          style: "wood",
+          label: "SHORTCUT",
+          visualBounds: Object.freeze({ x: 596, y: 333, width: 58, height: 135 }),
+          bounds: Object.freeze({ x: 610, y: 442, width: 30, height: 26 })
+        })
+      ]),
+      puzzles: Object.freeze([
+        Object.freeze({
+          id: "causeway-shortcut-puzzle",
+          type: "single",
+          label: "SHORTCUT",
+          switchIds: Object.freeze(["causeway-lever"]),
+          gateId: "causeway-shortcut-gate"
+        })
+      ])
+    }),
+    Object.freeze({
+      switches: Object.freeze([
+        Object.freeze({
+          id: "toxic-swamp-crystal",
+          type: "glowing",
+          bounds: Object.freeze({ x: 210, y: 380, width: 34, height: 52 }),
+          interactionRange: 84,
+          label: "SAFE ROUTE CRYSTAL"
+        })
+      ]),
+      gates: Object.freeze([
+        Object.freeze({
+          id: "toxic-swamp-safe-route-gate",
+          style: "stone",
+          label: "SAFE ROUTE",
+          visualBounds: Object.freeze({ x: 522, y: 333, width: 58, height: 135 }),
+          bounds: Object.freeze({ x: 537, y: 442, width: 28, height: 26 })
+        })
+      ]),
+      puzzles: Object.freeze([
+        Object.freeze({
+          id: "toxic-swamp-route-puzzle",
+          type: "single",
+          label: "SAFE ROUTE",
+          switchIds: Object.freeze(["toxic-swamp-crystal"]),
+          gateId: "toxic-swamp-safe-route-gate",
+          clearsHazards: Object.freeze(["poisonous-swamp-mud-pit"]),
+          safePath: Object.freeze({ x: 562, y: 443, width: 48, height: 24 })
+        })
+      ])
+    }),
+    Object.freeze({
+      switches: Object.freeze([
+        Object.freeze({
+          id: "forest-sequence-west",
+          type: "stone",
+          bounds: Object.freeze({ x: 145, y: 366, width: 30, height: 46 }),
+          interactionRange: 86,
+          order: 1,
+          label: "WESTERN RUNE"
+        }),
+        Object.freeze({
+          id: "forest-sequence-middle",
+          type: "stone",
+          bounds: Object.freeze({ x: 500, y: 343, width: 30, height: 46 }),
+          interactionRange: 86,
+          order: 2,
+          label: "MIDDLE RUNE"
+        }),
+        Object.freeze({
+          id: "forest-sequence-east",
+          type: "stone",
+          bounds: Object.freeze({ x: 845, y: 343, width: 30, height: 46 }),
+          interactionRange: 86,
+          order: 3,
+          label: "EASTERN RUNE"
+        }),
+        Object.freeze({
+          id: "forest-mechanism-west",
+          type: "ancient",
+          bounds: Object.freeze({ x: 370, y: 365, width: 34, height: 50 }),
+          interactionRange: 82,
+          label: "ANCIENT SEAL"
+        }),
+        Object.freeze({
+          id: "forest-mechanism-east",
+          type: "ancient",
+          bounds: Object.freeze({ x: 650, y: 350, width: 34, height: 50 }),
+          interactionRange: 82,
+          label: "ANCIENT SEAL"
+        })
+      ]),
+      gates: Object.freeze([
+        Object.freeze({
+          id: "forest-sequence-gate",
+          style: "stone",
+          label: "RUNE PASSAGE",
+          visualBounds: Object.freeze({ x: 386, y: 333, width: 58, height: 135 }),
+          bounds: Object.freeze({ x: 400, y: 442, width: 30, height: 26 })
+        }),
+        Object.freeze({
+          id: "forest-mechanism-gate",
+          style: "ancient",
+          label: "HIDDEN PASSAGE",
+          visualBounds: Object.freeze({ x: 887, y: 333, width: 58, height: 135 }),
+          bounds: Object.freeze({ x: 900, y: 442, width: 32, height: 26 })
+        })
+      ]),
+      puzzles: Object.freeze([
+        Object.freeze({
+          id: "forest-switch-sequence",
+          type: "sequence",
+          label: "RUNE SEQUENCE",
+          switchIds: Object.freeze([
+            "forest-sequence-west",
+            "forest-sequence-middle",
+            "forest-sequence-east"
+          ]),
+          gateId: "forest-sequence-gate"
+        }),
+        Object.freeze({
+          id: "forest-ancient-mechanism",
+          type: "mechanism",
+          label: "ANCIENT MECHANISM",
+          switchIds: Object.freeze(["forest-mechanism-west", "forest-mechanism-east"]),
+          gateId: "forest-mechanism-gate"
+        })
+      ])
+    }),
+    Object.freeze({
+      switches: Object.freeze([
+        Object.freeze({
+          id: "ultimate-mechanism-west",
+          type: "glowing",
+          bounds: Object.freeze({ x: 185, y: 355, width: 34, height: 52 }),
+          interactionRange: 92,
+          label: "GUARDIAN SEAL"
+        }),
+        Object.freeze({
+          id: "ultimate-mechanism-east",
+          type: "ancient",
+          bounds: Object.freeze({ x: 580, y: 330, width: 36, height: 54 }),
+          interactionRange: 96,
+          label: "GUARDIAN SEAL"
+        })
+      ]),
+      gates: Object.freeze([
+        Object.freeze({
+          id: "ultimate-exit-gate",
+          style: "final",
+          label: "FINAL EXIT",
+          visualBounds: Object.freeze({ x: 870, y: 339, width: 62, height: 131 }),
+          bounds: Object.freeze({ x: 884, y: 344, width: 34, height: 126 })
+        })
+      ]),
+      puzzles: Object.freeze([
+        Object.freeze({
+          id: "ultimate-final-mechanism",
+          type: "mechanism",
+          label: "FINAL MECHANISM",
+          switchIds: Object.freeze(["ultimate-mechanism-west", "ultimate-mechanism-east"]),
+          gateId: "ultimate-exit-gate",
+          requiredForExit: true
+        })
+      ])
+    })
+  ]);
 
   function loadSavedProgress(levelCount) {
     let serialized;
@@ -1920,7 +2675,7 @@
 
     handleKeyDown(event) {
       const key = event.key.toLowerCase();
-      const handledKeys = ["enter", " ", "escape", "arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "shift", "f3"];
+      const handledKeys = ["enter", " ", "escape", "arrowup", "arrowdown", "arrowleft", "arrowright", "w", "a", "s", "d", "e", "shift", "f3"];
       const focusedControl = event.target instanceof HTMLElement
         ? event.target.closest("button, a, input, select, textarea")
         : null;
@@ -1944,6 +2699,8 @@
         }
       } else if (key === "escape") {
         this.onAction("escape");
+      } else if (key === "e") {
+        this.onAction("interact");
       } else if (key === "f3") {
         this.onAction("toggle-collision-debug");
       }
@@ -3814,6 +4571,9 @@
         this.drawCrocodileWarningSigns(ctx, time);
       }
       this.drawExit(ctx, time, game);
+      if (game.state !== GAME_STATE.MENU) {
+        game.puzzles.draw(ctx, time, this.player, game);
+      }
       if (levelIndex !== 2 && levelIndex !== 3 && levelIndex !== 4) {
         this.drawVines(ctx, time);
       }
@@ -3832,6 +4592,9 @@
       this.drawDust(ctx, time, levelIndex);
       this.drawFireflies(ctx, time, levelIndex);
       this.drawHazardMarkers(ctx, time, levelIndex);
+      if (game.state !== GAME_STATE.MENU) {
+        game.puzzles.drawInteractionPrompt(ctx, this.player, game);
+      }
       if (game.state !== GAME_STATE.MENU) {
         game.collectibles.drawEffects(ctx);
       }
@@ -4155,10 +4918,6 @@
         this.drawTwistedTree(ctx, tree.x, 431 + (index % 2) * 11, tree.scale, time + index);
       });
 
-      this.drawLockedGate(ctx, 435, 287, 0.78);
-      this.drawLockedGate(ctx, 746, 275, 0.66);
-      this.drawForestSwitch(ctx, 385, 472, time);
-      this.drawForestSwitch(ctx, 662, 470, time + 1.5);
       this.drawForestMushrooms(ctx, time);
       this.drawSwingingVine(ctx, 362, 0, 434, 18, time);
       this.drawSwingingVine(ctx, 739, 4, 414, 16, time + 1.7);
@@ -4518,63 +5277,6 @@
       ctx.moveTo(9, -117);
       ctx.lineTo(45, -158);
       ctx.stroke();
-      ctx.restore();
-    }
-
-    drawLockedGate(ctx, x, y, scale) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(scale, scale);
-      ctx.fillStyle = "rgba(10, 15, 13, 0.48)";
-      ctx.fillRect(0, 0, 76, 112);
-      ctx.strokeStyle = "#555b4a";
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(-7, 110);
-      ctx.lineTo(-7, 26);
-      ctx.quadraticCurveTo(-7, 0, 38, 0);
-      ctx.quadraticCurveTo(82, 0, 82, 26);
-      ctx.lineTo(82, 110);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(145, 147, 112, 0.76)";
-      ctx.lineWidth = 3;
-      for (let bar = 0; bar < 5; bar += 1) {
-        ctx.beginPath();
-        ctx.moveTo(7 + bar * 15, 18);
-        ctx.lineTo(7 + bar * 15, 108);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "rgba(61, 58, 42, 0.94)";
-      ctx.fillRect(30, 55, 17, 23);
-      ctx.strokeStyle = "#bba66b";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(30.5, 55.5, 16, 22);
-      ctx.beginPath();
-      ctx.arc(38.5, 55, 5, Math.PI, 0);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    drawForestSwitch(ctx, x, y, time) {
-      const pulse = 0.55 + (Math.sin(time * 2.4) + 1) * 0.18;
-      ctx.save();
-      ctx.fillStyle = "rgba(14, 18, 14, 0.48)";
-      ctx.beginPath();
-      ctx.ellipse(x, y + 3, 25, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#454a3b";
-      ctx.fillRect(x - 19, y - 10, 38, 10);
-      ctx.strokeStyle = "rgba(171, 160, 105, 0.74)";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(x - 18.5, y - 9.5, 37, 9);
-      ctx.fillStyle = `rgba(199, 186, 112, ${pulse})`;
-      ctx.beginPath();
-      ctx.arc(x, y - 5, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.font = "7px 'DM Mono', Consolas, monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(212, 202, 152, 0.75)";
-      ctx.fillText("RUNE", x, y - 15);
       ctx.restore();
     }
 
@@ -6265,6 +6967,8 @@
       this.levels = new LevelManager(LEVELS);
       this.renderer = new SwampRenderer(this.context);
       this.collisions = new CollisionManager();
+      this.puzzles = new EnvironmentalPuzzleManager(this.collisions);
+      this.puzzles.configureLevel(this.levels.currentIndex);
       this.timedHazards = new LevelHazardManager();
       this.timedHazards.configureLevel(this.levels.currentIndex);
       this.collectibles = new CollectibleManager(this.collisions);
@@ -6338,9 +7042,11 @@
             enemy.update(deltaTime, this.renderer.player, this.collisions, this);
           });
           this.timedHazards.update(deltaTime, this.renderer.player, this);
+          this.puzzles.update(deltaTime, this.renderer.player, this);
           const exit = LEVEL_EXITS[this.levels.currentIndex];
           if (this.state === GAME_STATE.PLAYING
             && exit
+            && this.puzzles.canExit()
             && CollisionManager.intersects(this.renderer.player.getBounds(), exit.bounds)) {
             this.completeLevel();
           }
@@ -6356,6 +7062,11 @@
     handleInput(action, key) {
       if (action === "toggle-collision-debug") {
         this.collisions.debugEnabled = !this.collisions.debugEnabled;
+        return;
+      }
+
+      if (action === "interact") {
+        this.puzzles.interact(this.renderer.player, this);
         return;
       }
 
@@ -6556,6 +7267,7 @@
 
     loadLevel(index, resetScore) {
       this.collisions.configureLevel(index);
+      this.puzzles.configureLevel(index);
       this.timedHazards.configureLevel(index);
       this.configureEnemiesForLevel(index);
       this.collectibles.configureLevel(index);
