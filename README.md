@@ -18,6 +18,8 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - Player-owned stamina manager with 100-point capacity, 1/sec walking drain, 15/sec running drain, an 8-point jump cost, and 12/sec recovery while resting.
 - Running locks at zero stamina and unlocks at 20; the low-energy warning starts below 25.
 - Stamina HUD with animated color-coded bar, lightning icon, numeric value, percentage, low-energy warning, and exhaustion notice.
+- Player health with 100-point capacity, capped healing, 10-point normal and 20-point strong hazard damage, and a one-second damage cooldown.
+- Brief damage blinking/red flash, smooth health HUD, low-health warning, and a game-over screen with final score and current-level restart.
 - Start Game, Level Select, How to Play, and Settings navigation.
 - Five level-selection cards; Southern Marshes is unlocked and the remaining levels are locked.
 - Keyboard controls reference and Escape navigation between menu panels.
@@ -39,8 +41,16 @@ Open `index.html` in a modern browser. No build step or external game engine is 
 - **Shift:** Run faster while moving; running consumes 15 stamina per second.
 - **Rest:** Stand still on the ground to recover 12 stamina per second.
 - Walking consumes 1 stamina per second; each successful jump costs 8 stamina.
+Health and damage can be tested from the browser console while playing:
 
-Health changes, enemies, and the remaining playable levels are intentionally not implemented yet.
+```js
+swampSurvivalGame.takePlayerDamage(10); // normal damage
+swampSurvivalGame.takePlayerDamage(20); // strong damage
+swampSurvivalGame.healPlayer(10);
+swampSurvivalGame.takePlayerDamage(100); // game over
+```
+
+The reusable damage API is ready for future hazards; enemies and the remaining playable levels are not implemented yet.
 
 ## Project structure
 

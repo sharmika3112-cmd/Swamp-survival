@@ -322,6 +322,12 @@
       this.gravity = 1350;
       this.jumpForce = 500;
       this.stamina = new StaminaManager();
+      this.maxHealth = 100;
+      this.health = this.maxHealth;
+      this.displayHealth = this.maxHealth;
+      this.damageCooldownRemaining = 0;
+      this.damageEffectTimer = 0;
+      this.damageFlashTimer = 0;
       this.x = x;
       this.y = y;
       this.groundY = y + this.height;
@@ -345,6 +351,8 @@
       if (deltaTime <= 0) {
         return;
       }
+
+      this.updateHealthEffects(deltaTime);
 
       if (!allowMovement) {
         if (this.grounded && this.currentAnimation !== "IDLE") {
@@ -405,6 +413,53 @@
         % PLAYER_FRAME_COUNTS[this.currentAnimation];
     }
 
+    updateHealthEffects(deltaTime) {
+      this.damageCooldownRemaining = Math.max(0, this.damageCooldownRemaining - deltaTime);
+      this.damageEffectTimer = Math.max(0, this.damageEffectTimer - deltaTime);
+      this.damageFlashTimer = Math.max(0, this.damageFlashTimer - deltaTime);
+      const smoothing = Math.min(1, deltaTime * 10);
+      this.displayHealth += (this.health - this.displayHealth) * smoothing;
+    }
+
+    takeDamage(amount) {
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new RangeError("Damage must be a positive number.");
+      }
+      if (this.damageCooldownRemaining > 0 || this.health === 0) {
+        return false;
+      }
+
+      this.health = Math.max(0, this.health - amount);
+      this.damageCooldownRemaining = 1;
+      this.damageEffectTimer = this.health > 0 ? 0.6 : 0;
+      this.damageFlashTimer = this.health > 0 ? 0.2 : 0;
+      if (this.health === 0) {
+        this.displayHealth = 0;
+      }
+      return true;
+    }
+
+    heal(amount) {
+      if (!Number.isFinite(amount) || amount < 0) {
+        throw new RangeError("Healing must be a non-negative number.");
+      }
+      if (this.health === 0) {
+        return 0;
+      }
+
+      const previousHealth = this.health;
+      this.health = Math.min(this.maxHealth, this.health + amount);
+      return this.health - previousHealth;
+    }
+
+    resetHealth() {
+      this.health = this.maxHealth;
+      this.displayHealth = this.maxHealth;
+      this.damageCooldownRemaining = 0;
+      this.damageEffectTimer = 0;
+      this.damageFlashTimer = 0;
+    }
+
     jump() {
       if (!this.grounded || !this.stamina.canPlayerJump()) {
         return false;
@@ -435,38 +490,54 @@
       ctx.fill();
       ctx.restore();
 
-      ctx.save();
-      ctx.translate(centerX, this.y + this.height + idleBreath);
-      ctx.scale(this.direction === "left" ? -1 : 1, 1);
-      const linearTransition = Math.min(this.transitionTime / 0.18, 1);
-      const transition = linearTransition * linearTransition * (3 - 2 * linearTransition);
-      const locomotion = this.currentAnimation === "WALK"
-        ? 0.36
-        : this.currentAnimation === "RUN"
-          ? 0.72
-          : 0;
-      const cycleRate = this.currentAnimation === "RUN" ? 13 : 7;
-      const targetStride = Math.sin(this.animationTime * cycleRate) * locomotion;
-      const targetArmSwing = Math.sin(this.animationTime * cycleRate + Math.PI) * locomotion;
-      const targetLean = this.currentAnimation === "RUN" ? 0.055 : 0;
-      const stride = this.transitionFromStride + (targetStride - this.transitionFromStride) * transition;
-      const armSwing = this.transitionFromArmSwing + (targetArmSwing - this.transitionFromArmSwing) * transition;
-      const lean = this.transitionFromLean + (targetLean - this.transitionFromLean) * transition;
-      const jumpTuck = jumpPose * 5;
+      const blinking = this.health > 0
+        && this.damageEffectTimer > 0
+        && Math.floor(this.damageEffectTimer * 16) % 2 === 1;
+      if (!blinking) {
+        ctx.save();
+        ctx.translate(centerX, this.y + this.height + idleBreath);
+        ctx.scale(this.direction === "left" ? -1 : 1, 1);
+        const linearTransition = Math.min(this.transitionTime / 0.18, 1);
+        const transition = linearTransition * linearTransition * (3 - 2 * linearTransition);
+        const locomotion = this.currentAnimation === "WALK"
+          ? 0.36
+          : this.currentAnimation === "RUN"
+            ? 0.72
+            : 0;
+        const cycleRate = this.currentAnimation === "RUN" ? 13 : 7;
+        const targetStride = Math.sin(this.animationTime * cycleRate) * locomotion;
+        const targetArmSwing = Math.sin(this.animationTime * cycleRate + Math.PI) * locomotion;
+        const targetLean = this.currentAnimation === "RUN" ? 0.055 : 0;
+        const stride = this.transitionFromStride + (targetStride - this.transitionFromStride) * transition;
+        const armSwing = this.transitionFromArmSwing + (targetArmSwing - this.transitionFromArmSwing) * transition;
+        const lean = this.transitionFromLean + (targetLean - this.transitionFromLean) * transition;
+        const jumpTuck = jumpPose * 5;
 
-      this.lastStride = stride;
-      this.lastArmSwing = armSwing;
-      this.lastLean = lean;
-      ctx.rotate(lean);
-      this.drawBackpack(ctx);
-      this.drawArm(ctx, -1, armSwing, jumpPose);
-      this.drawLeg(ctx, -1, stride, jumpTuck);
-      this.drawLeg(ctx, 1, -stride, jumpTuck);
-      this.drawTorso(ctx);
-      this.drawArm(ctx, 1, -armSwing, jumpPose);
-      this.drawHeadAndHat(ctx);
-      this.drawEquipment(ctx);
-      ctx.restore();
+        this.lastStride = stride;
+        this.lastArmSwing = armSwing;
+        this.lastLean = lean;
+        ctx.rotate(lean);
+        this.drawBackpack(ctx);
+        this.drawArm(ctx, -1, armSwing, jumpPose);
+        this.drawLeg(ctx, -1, stride, jumpTuck);
+        this.drawLeg(ctx, 1, -stride, jumpTuck);
+        this.drawTorso(ctx);
+        this.drawArm(ctx, 1, -armSwing, jumpPose);
+        this.drawHeadAndHat(ctx);
+        this.drawEquipment(ctx);
+        ctx.restore();
+      }
+
+      if (this.health > 0 && this.damageFlashTimer > 0) {
+        const flashOpacity = Math.min(0.35, this.damageFlashTimer * 1.75);
+        ctx.save();
+        ctx.strokeStyle = `rgba(235, 82, 74, ${flashOpacity})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(centerX, this.y + this.height - 57, 24, 55, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     drawBackpack(ctx) {
@@ -734,6 +805,7 @@
       this.transitionFromArmSwing = 0;
       this.transitionFromLean = 0;
       this.stamina.resetStamina();
+      this.resetHealth();
     }
 
     getBounds() {
@@ -1538,8 +1610,9 @@
       ctx.strokeStyle = "rgba(221, 231, 202, 0.17)";
       ctx.strokeRect(18.5, 16.5, 375, 53);
 
-      this.drawBar(ctx, 32, 37, "HEALTH", game.health, "#bb7665");
-      const stamina = game.renderer.player.stamina;
+      const player = game.renderer.player;
+      const stamina = player.stamina;
+      this.drawHealthBar(ctx, 32, 37, player);
       this.drawStaminaBar(ctx, 157, 37, stamina, time);
 
       ctx.fillStyle = "rgba(12, 20, 15, 0.76)";
@@ -1560,8 +1633,30 @@
       ctx.font = "9px 'DM Mono', Consolas, monospace";
       ctx.fillStyle = "#a9b49f";
       ctx.fillText(`LEVEL  ${String(game.levels.number).padStart(2, "0")} / 05`, 31, 101);
-      this.drawStaminaWarning(ctx, stamina, time);
+      this.drawHealthWarning(ctx, player, time);
+      this.drawStaminaWarning(ctx, stamina, time, player.health <= 30 ? 116 : 82);
       ctx.restore();
+    }
+
+    drawHealthBar(ctx, x, y, player) {
+      const percentage = player.displayHealth / player.maxHealth;
+      const color = player.health <= 30
+        ? "#d87563"
+        : player.health <= 60
+          ? "#d5bd68"
+          : "#a9c77a";
+
+      ctx.font = "9px 'DM Mono', Consolas, monospace";
+      ctx.fillStyle = "#a9b49f";
+      ctx.fillText("HEALTH", x, y);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#e0e5d6";
+      ctx.fillText(`${Math.round(player.health)}/${player.maxHealth}`, x + 101, y);
+      ctx.textAlign = "left";
+      ctx.fillStyle = "rgba(225, 232, 213, 0.16)";
+      ctx.fillRect(x, y + 8, 101, 6);
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y + 8, 101 * Math.max(0, Math.min(1, percentage)), 6);
     }
 
     drawStaminaBar(ctx, x, y, stamina, time) {
@@ -1606,7 +1701,26 @@
       ctx.restore();
     }
 
-    drawStaminaWarning(ctx, stamina, time) {
+    drawHealthWarning(ctx, player, time) {
+      if (player.health > 30) {
+        return;
+      }
+
+      const pulse = 0.84 + (Math.sin(time * 4.5) + 1) * 0.08;
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = "rgba(48, 23, 19, 0.88)";
+      ctx.strokeStyle = "rgba(216, 117, 99, 0.75)";
+      ctx.fillRect(367, 82, 266, 28);
+      ctx.strokeRect(367.5, 82.5, 265, 27);
+      ctx.font = "10px 'DM Mono', Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#ef9a83";
+      ctx.fillText("WARNING! LOW HEALTH", 500, 100);
+      ctx.restore();
+    }
+
+    drawStaminaWarning(ctx, stamina, time, y) {
       const message = stamina.warningMessage;
       if (!message) {
         return;
@@ -1618,25 +1732,13 @@
       ctx.globalAlpha = pulse;
       ctx.fillStyle = exhausted ? "rgba(48, 23, 19, 0.88)" : "rgba(48, 39, 20, 0.84)";
       ctx.strokeStyle = exhausted ? "rgba(216, 117, 99, 0.75)" : "rgba(213, 189, 104, 0.68)";
-      ctx.fillRect(367, 82, 266, 28);
-      ctx.strokeRect(367.5, 82.5, 265, 27);
+      ctx.fillRect(367, y, 266, 28);
+      ctx.strokeRect(367.5, y + 0.5, 265, 27);
       ctx.font = "10px 'DM Mono', Consolas, monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = exhausted ? "#ef9a83" : "#e4d07f";
-      ctx.fillText(message, 500, 100);
+      ctx.fillText(message, 500, y + 18);
       ctx.restore();
-    }
-
-    drawBar(ctx, x, y, label, value, color) {
-      ctx.font = "9px 'DM Mono', Consolas, monospace";
-      ctx.fillStyle = "#a9b49f";
-      ctx.fillText(label, x, y);
-      ctx.fillStyle = "#e0e5d6";
-      ctx.fillText(`${Math.round(value)}%`, x + 84, y);
-      ctx.fillStyle = "rgba(225, 232, 213, 0.16)";
-      ctx.fillRect(x, y + 8, 101, 5);
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y + 8, 101 * Math.max(0, Math.min(1, value / 100)), 5);
     }
 
     formatTime(seconds) {
@@ -1672,7 +1774,6 @@
       this.state = GAME_STATE.MENU;
       this.menuView = "main";
       this.menuHistory = [];
-      this.health = 100;
       this.score = 0;
       this.elapsed = 0;
       this.lastFrameTime = 0;
@@ -1880,7 +1981,6 @@
         return;
       }
 
-      this.health = 100;
       this.score = 0;
       this.elapsed = 0;
       this.renderer.player.reset();
@@ -1891,6 +1991,7 @@
 
     startNextLevel() {
       if (this.levels.advance()) {
+        this.renderer.player.resetHealth();
         this.renderer.player.stamina.resetStamina();
         this.setState(GAME_STATE.PLAYING);
       } else {
@@ -1899,8 +2000,7 @@
     }
 
     restart() {
-      this.levels.reset();
-      this.startLevel(0);
+      this.startLevel(this.levels.currentIndex);
     }
 
     completeLevel() {
@@ -1909,6 +2009,23 @@
 
     endGame() {
       this.setState(GAME_STATE.GAME_OVER);
+    }
+
+    takePlayerDamage(amount) {
+      if (this.state !== GAME_STATE.PLAYING) {
+        return false;
+      }
+
+      const player = this.renderer.player;
+      const damageApplied = player.takeDamage(amount);
+      if (damageApplied && player.health === 0) {
+        this.endGame();
+      }
+      return damageApplied;
+    }
+
+    healPlayer(amount) {
+      return this.renderer.player.heal(amount);
     }
 
     setState(nextState) {
@@ -1968,8 +2085,8 @@
         [GAME_STATE.GAME_OVER]: {
           kicker: "EXPEDITION ENDED",
           title: "The swamp <em>prevails.</em>",
-          copy: "Every expedition teaches you something. Gather your gear and try again.",
-          button: "Try again",
+          copy: `Final score: ${this.score}. Every expedition teaches you something. Gather your gear and try again.`,
+          button: "RESTART",
           action: null,
           secondary: "Return to title",
           secondaryAction: "menu",
@@ -2022,7 +2139,7 @@
       throw new Error("The game canvas could not be initialized.");
     }
 
-    new SwampSurvivalGame();
+    window.swampSurvivalGame = new SwampSurvivalGame();
   }
 
   window.addEventListener("DOMContentLoaded", initializeGame, { once: true });
